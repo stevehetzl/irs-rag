@@ -22,6 +22,9 @@ const DROPPED = [
     '.toc'
 ].join(', ');
 
+/** The text of a superscript that marks a footnote, unlike an ordinal's "st". */
+const FOOTNOTE_MARKER = /^\[?\s*([\d*†‡]+(?:\s*,\s*[\d*†‡]+)*)\s*\]?$/;
+
 /** Elements that end the paragraph before them and their own. Lists and tables are read separately. */
 const BLOCKS = new Set(
     'address article aside blockquote body caption dd details dialog div dl dt fieldset figcaption figure hr li main p pre section summary'.split(' ')
@@ -117,6 +120,10 @@ function readBlocks($: CheerioAPI, nodes: AnyNode[]): Block[] {
             add(listText($, node));
         } else if (name === 'table') {
             add(tableText($, node));
+        } else if (name === 'sup' && footnoteMarker($, node)) {
+            // Set apart, so that it does not read as more digits of an amount before it
+            inline += ` [${footnoteMarker($, node)}]`;
+            anchor = undefined;
         } else if (name === 'br') {
             inline += ' ';
         } else if (name === 'a' && !attribs.href && (attribs.id || attribs.name) && !$(node).text().trim()) {
@@ -139,6 +146,11 @@ function readBlocks($: CheerioAPI, nodes: AnyNode[]): Block[] {
 function headingAnchor($: CheerioAPI, heading: Element): string | undefined {
     const inside = $(heading).find('a:not([href])').filter('[id], [name]').first();
     return heading.attribs.id || inside.attr('id') || inside.attr('name');
+}
+
+/** What a superscript says, without brackets, if it marks a footnote. */
+function footnoteMarker($: CheerioAPI, sup: Element): string | undefined {
+    return FOOTNOTE_MARKER.exec($(sup).text().trim())?.[1];
 }
 
 /** All of an element's text on one line. */
@@ -164,15 +176,65 @@ function listText($: CheerioAPI, list: Element): string {
 /** The caption, then one line per row, with cells separated by " | ". */
 function tableText($: CheerioAPI, table: Element): string {
     const caption = $(table).children('caption').toArray().map((element) => flatten($, element));
+    const rows = tableRows($, table).map((cells) => cells.join(' | ').trim());
+    return [...caption, ...rows].filter(Boolean).join('\n');
+}
+
+/** A cell that reaches down into this many more rows. */
+type Spanning = { text: string; rows: number };
+
+/** Each row's cells by column. A cell that spans rows or columns is repeated in each one it covers. */
+function tableRows($: CheerioAPI, table: Element): string[][] {
+    const result: string[][] = [];
+    // By column, the cells from the rows above that cover the next one too
+    let spanning: Spanning[] = [];
+    let group: Element['parent'] = null;
     const rows = $(table)
         .find('tr')
         // Not the rows of a table inside a cell: those are part of the cell's text
         .filter((_, row) => $(row).closest('table')[0] === table)
-        .toArray()
-        .map((row) => $(row).children('th, td').toArray().map((cell) => flatten($, cell)))
-        .filter((cells) => cells.some(Boolean))
-        .map((cells) => cells.join(' | ').trim());
-    return [...caption, ...rows].filter(Boolean).join('\n');
+        .toArray();
+    for (const row of rows) {
+        // A span ends with its thead, tbody or tfoot
+        if (row.parent !== group) spanning = [];
+        group = row.parent;
+
+        const cells: string[] = [];
+        const below: Spanning[] = [];
+        spanning.forEach(({ text, rows }, column) => {
+            cells[column] = text;
+            if (rows > 1) below[column] = { text, rows: rows - 1 };
+        });
+        const own = $(row)
+            .children('th, td')
+            .toArray()
+            .map((cell) => ({ text: flatten($, cell), ...cellSpan(cell) }));
+        // One cell by itself, such as a subheading or a note across the table, is written once
+        const alone = own.length === 1 && !spanning.length;
+        let column = 0;
+        for (const { text, rowspan, colspan } of own) {
+            while (cells[column] !== undefined) column++;
+            for (let covered = 0; covered < colspan; covered++, column++) {
+                cells[column] = text;
+                if (rowspan > 1) below[column] = { text, rows: rowspan - 1 };
+            }
+        }
+        spanning = below;
+        // A row with no text of its own adds nothing to the rows above
+        if (own.some(({ text }) => text)) result.push(alone ? [own[0].text] : cells);
+    }
+    return result;
+}
+
+/** How many rows and columns a cell covers, within the limits browsers put on them. */
+function cellSpan({ attribs }: Element): { rowspan: number; colspan: number } {
+    const rowspan = Number.parseInt(attribs.rowspan ?? '', 10);
+    const colspan = Number.parseInt(attribs.colspan ?? '', 10);
+    return {
+        // 0 is all the rows that are left
+        rowspan: rowspan === 0 ? Infinity : rowspan > 0 ? rowspan : 1,
+        colspan: colspan > 0 ? Math.min(colspan, 1000) : 1
+    };
 }
 
 function blockText(block: Block): string {

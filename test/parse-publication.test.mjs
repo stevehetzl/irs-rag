@@ -59,7 +59,7 @@ test('an anchor with text after it does not belong to the next heading', () => {
 });
 
 test('a paragraph is one line, with links and other inline elements in place', () => {
-    assert.equal(section('Who Must File').text, 'You must file if your income is over the limit1.');
+    assert.equal(section('Who Must File').text, 'You must file if your income is over the limit [1].');
     assert.equal(section('How To Get Tax Help').text, 'Ask a made-up preparer.');
 });
 
@@ -85,7 +85,7 @@ test('a table is one line per row, with cells separated', () => {
             '',
             'If your status is | and you are | file if income is at least',
             'Single | under 65 | $1,000',
-            '65 or older | $2,000'
+            'Single | 65 or older | $2,000'
         ].join('\n')
     );
 });
@@ -94,6 +94,45 @@ test("a table's caption goes with its rows, and a table in a cell stays in the c
     const inner = '<table><tr><td>B</td><td>C</td></tr></table>';
     const table = `<table><caption>Limits</caption><tr><td>A</td><td>${inner}</td></tr></table>`;
     assert.equal(parse(page(TITLE, `<h2>Filing</h2>${table}`)).sections[0].text, 'Limits\nA | B | C');
+});
+
+const filing = (body) => parse(page(TITLE, `<h2>Filing</h2>${body}`)).sections[0].text;
+
+test('a footnote marker is kept apart from the text before it, unlike an ordinal', () => {
+    const body =
+        '<p>Over $1,000<sup>1</sup>, or $2,000<sup><a href="#n2">[2]</a></sup> by the 1<sup>st</sup>.</p>' +
+        '<table><tr><td>$3,000<sup>*</sup></td><td>$4,000<sup>3, 4</sup></td></tr></table>';
+    assert.equal(filing(body), 'Over $1,000 [1], or $2,000 [2] by the 1st.\n\n$3,000 [*] | $4,000 [3, 4]');
+});
+
+test('a cell that spans rows or columns is repeated in each one it covers', () => {
+    const table =
+        '<table>' +
+        '<tr><th rowspan="2">Status</th><th colspan="2">Income</th><th rowspan="2">Form</th></tr>' +
+        '<tr><th>Earned</th><th>Unearned</th></tr>' +
+        '<tr><td>Single</td><td rowspan="3">$1</td><td>$2</td><td rowspan="2">A</td></tr>' +
+        '<tr><td>Joint</td><td>$3</td></tr>' +
+        '<tr><td>Other</td><td colspan="2">None</td></tr>' +
+        '</table>';
+    assert.equal(
+        filing(table),
+        [
+            'Status | Income | Income | Form',
+            'Status | Earned | Unearned | Form',
+            'Single | $1 | $2 | A',
+            'Joint | $1 | $3 | A',
+            'Other | $1 | None | None'
+        ].join('\n')
+    );
+});
+
+test('a cell across the whole table is written once, and a span ends with its row group', () => {
+    const table =
+        '<table>' +
+        '<thead><tr><th rowspan="0">Age</th><th>Amount</th></tr><tr><th>Limit</th></tr></thead>' +
+        '<tbody><tr><td colspan="2">Single</td></tr><tr><td>65</td><td>$1</td></tr></tbody>' +
+        '</table>';
+    assert.equal(filing(table), 'Age | Amount\nAge | Limit\nSingle\n65 | $1');
 });
 
 test('navigation, scripts, styles, header, footer and contents are dropped', () => {
