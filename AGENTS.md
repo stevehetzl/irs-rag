@@ -17,9 +17,10 @@ Decided by the owner:
   what only works on Vercel out of the core logic.
 - Local embedding and reranking models, and fine-tuning one, come after that. Keep embedding and
   reranking behind small interfaces, so a model can be swapped.
+- Embeddings are Voyage's `voyage-4`, with 1,024 dimensions.
 
-Not decided yet: the embedding model, the vector store and the model that writes the answers. An
-issue that needs one of these names it; don't choose one on the side. Record each choice here.
+Not decided yet: the vector store and the model that writes the answers. An issue that needs one
+of these names it; don't choose one on the side. Record each choice here.
 
 Stack: **Next.js 16** (App Router, TypeScript, React 19) on Node 24.
 
