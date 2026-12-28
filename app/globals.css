@@ -38,6 +38,25 @@ main {
     }
 }
 
+footer {
+    max-width: 40rem;
+    margin: 0 auto;
+    padding: 0 1.5rem 2rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 30rem) {
+    footer {
+        padding: 0 1rem 1.5rem;
+    }
+}
+
+footer button {
+    padding: 0.125rem 0.625rem;
+}
+
 /* The logo beside the name. The margin is the row's, so that the two are centred on each other */
 .brand {
     display: flex;

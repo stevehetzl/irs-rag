@@ -13,6 +13,8 @@ export const MAX_BODY_BYTES = 4096;
  * slow question still gets a reply and is logged, instead of being cut off by the host.
  */
 export const DEADLINE_MS = 55_000;
+/** Given to `ask` in place of an IP address for the signed-in owner, whom no limit holds. */
+export const OWNER = Symbol('owner');
 
 const LIMIT_MESSAGES: Record<LimitReached, string> = {
     visitor: `You have reached the limit of ${LIMITS.visitorPerHour} questions an hour. Please try again later.`,
@@ -46,13 +48,14 @@ export async function readQuestion(request: Request): Promise<{ question: unknow
 }
 
 /**
- * Answers a visitor's question, if it is one and no limit is reached. `connect` gives the clients,
- * and is only called for a question that could be answered. A failure is logged as the step and the
- * error's status, and nothing else: a provider's error can hold a key or the question.
+ * Answers a question, if it is one and no limit is reached. `asker` is the visitor's IP address, or
+ * `OWNER`, whose questions are not counted. `connect` gives the clients, and is only called for a
+ * question that could be answered. A failure is logged as the step and the error's status, and
+ * nothing else: a provider's error can hold a key or the question.
  */
 export async function ask(
     question: unknown,
-    ip: string,
+    asker: string | typeof OWNER,
     connect: () => Services,
     log: (message: string) => void = console.error,
     deadlineMs: number = DEADLINE_MS
@@ -73,9 +76,11 @@ export async function ask(
     };
     const answer = async (): Promise<Reply> => {
         const { db, embedder, claude, rateLimitSecret } = connect();
-        start('limit check');
-        const reached = await countQuestion(db, hashVisitor(ip, rateLimitSecret));
-        if (reached) return refuse(429, LIMIT_MESSAGES[reached]);
+        if (asker !== OWNER) {
+            start('limit check');
+            const reached = await countQuestion(db, hashVisitor(asker, rateLimitSecret));
+            if (reached) return refuse(429, LIMIT_MESSAGES[reached]);
+        }
         start('embedding');
         const embedding = await embedder.embedQuery(text);
         start('search');

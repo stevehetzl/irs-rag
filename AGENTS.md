@@ -23,6 +23,8 @@ Decided by the owner:
   specific to Neon, since the app also deploys to AWS.
 - The answers are written by Claude Sonnet 5.6 (`claude-sonnet-5-6`), with thinking on: accurate,
   well-reasoned answers matter more than the lowest cost.
+- Only the owner can sign in, with GitHub (OAuth, no scope), checked by the account's numeric id.
+  The owner's questions skip the limits. There are no accounts for visitors.
 
 An issue that needs a choice not listed here names it; don't choose one on the side. Record each
 choice here.

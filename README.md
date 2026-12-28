@@ -78,7 +78,8 @@ the passages don't answer it. A refused or failed question gets `{"error": "..."
 
 Each question costs money, so there are limits, set in `lib/limits.ts`: 10 an hour for each visitor
 and 50 a day (UTC) for the whole site. They are counted in the database, where a visitor is only an
-HMAC of the IP address. Questions aren't stored or logged.
+HMAC of the IP address. Questions aren't stored or logged. The owner, signed in (below), is not held
+to these limits, and their questions aren't counted.
 
 The route needs these environment variables, and the schema applied (`npm run db:setup`). The build
 needs none of them.
@@ -89,6 +90,31 @@ needs none of them.
 | `VOYAGE_API_KEY` | A Voyage API key, for embedding the question |
 | `DATABASE_URL` | The database's connection string |
 | `RATE_LIMIT_SECRET` | A long random string, the key for the HMAC of visitors' IP addresses |
+
+## Owner sign-in
+
+The site's owner can sign in with GitHub, from the link in the footer, and ask without the limits
+above. There are no accounts for visitors: every other GitHub account is refused. The Anthropic
+workspace's monthly cap still holds for everyone.
+
+Sign-in asks GitHub for no scope, only the public profile, and doesn't keep GitHub's token. The
+session is a signed cookie that lasts 7 days.
+
+To set it up, make an OAuth app on GitHub: Settings › Developer settings › OAuth Apps › New OAuth
+App. Give it the site's address as the homepage URL, and that address followed by `/auth/callback`
+as the authorization callback URL (locally, `http://localhost:3000/auth/callback`; an OAuth app has
+one callback URL, so local use needs an app of its own). Then generate a client secret, and set:
+
+| Variable | What it is |
+| --- | --- |
+| `GITHUB_CLIENT_ID` | The OAuth app's client ID |
+| `GITHUB_CLIENT_SECRET` | The OAuth app's client secret |
+| `SESSION_SECRET` | A random string of at least 32 characters, the key that signs sessions (`openssl rand -hex 32` makes one) |
+| `OWNER_GITHUB_ID` | The numeric id of the owner's account, not the login, which can change hands: the `id` at `https://api.github.com/users/<login>` |
+
+With any of them missing, or a shorter `SESSION_SECRET`, there is no sign-in: the link is hidden,
+`/auth/github`, `/auth/callback`, `/auth/signout` and `/api/me` answer 404, and the rest of the site
+works the same. Changing `SESSION_SECRET` signs the owner out everywhere.
 
 The name and description on the home page are in `site.json`. CI (`.github/workflows/ci.yml`)
 runs lint, the tests and the build on every pull request, with the Node version in `.nvmrc`.
