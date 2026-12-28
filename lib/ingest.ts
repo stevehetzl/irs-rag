@@ -35,6 +35,13 @@ export type Outcome =
       }
     | { number: string; ok: false; error: string };
 
+/** Where the loading of one publication is, with its passages embedded so far and in all. */
+export type Progress = {
+    step: 'downloading' | 'splitting' | 'embedding' | 'storing';
+    done: number;
+    total: number;
+};
+
 export type IngestOptions = {
     publications: Source[];
     fetch: typeof globalThis.fetch;
@@ -42,6 +49,10 @@ export type IngestOptions = {
     load?: { embedder: Embedder; store: PassageStore };
     /** Called as each publication finishes. */
     report?: (outcome: Outcome) => void;
+    /** Called as each step starts and after each batch. An error from it fails the publication. */
+    progress?: (progress: Progress) => Promise<void>;
+    /** The most passages given to the embedder at once: all of a publication's, unless given. */
+    batchSize?: number;
     timeoutMs?: number;
 };
 
@@ -54,17 +65,30 @@ export async function ingest({
     fetch,
     load,
     report,
+    progress,
+    batchSize = Infinity,
     timeoutMs = DOWNLOAD_TIMEOUT_MS
 }: IngestOptions): Promise<Outcome[]> {
     const outcomes: Outcome[] = [];
     for (const { number, url } of publications) {
         let outcome: Outcome;
         try {
-            const publication = parsePublication(await download(url, fetch, timeoutMs), number, url);
+            await progress?.({ step: 'downloading', done: 0, total: 0 });
+            const html = await download(url, fetch, timeoutMs);
+            await progress?.({ step: 'splitting', done: 0, total: 0 });
+            const publication = parsePublication(html, number, url);
             const passages = chunkPublication(publication);
             if (load) {
                 const { embedder, store } = load;
-                const embeddings = await embedder.embedDocuments(passages.map(textToEmbed));
+                const total = passages.length;
+                await progress?.({ step: 'embedding', done: 0, total });
+                const embeddings: number[][] = [];
+                for (let start = 0; start < total; start += batchSize) {
+                    const batch = passages.slice(start, start + batchSize);
+                    embeddings.push(...(await embedder.embedDocuments(batch.map(textToEmbed))));
+                    await progress?.({ step: 'embedding', done: start + batch.length, total });
+                }
+                await progress?.({ step: 'storing', done: total, total });
                 await storePassages(store, passages, embeddings, embedder.model);
             }
             outcome = {
