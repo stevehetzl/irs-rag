@@ -103,7 +103,10 @@ function Step({ icon, title, children }: { icon: ReactNode; title: string; child
     );
 }
 
-/** The publications the answers come from. */
+/**
+ * The publications the answers come from: the starting set. The owner can only load others once sign-in
+ * is set up, and #42 then reads this list, and the number of passages above, from the database.
+ */
 function Library() {
     return (
         <section aria-labelledby="library">
