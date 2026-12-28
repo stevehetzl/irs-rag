@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { chunkPublication } from '../lib/chunk.ts';
 import { parsePublication } from '../lib/parse-publication.ts';
 
 const PAGE = 'https://example.com/publications/p999';
@@ -163,11 +164,69 @@ test('without a thead only the caption is marked, and without either nothing is'
     assert.equal(bare.tables, undefined);
 });
 
+test("a split table's passage with a row marked [2] also holds footnote 2", () => {
+    const row = (i) => `<tr><td>Made-up test ${i}${i === 1 ? '<sup>2</sup>' : ''}</td><td>${'No. '.repeat(20)}</td></tr>`;
+    const rows = Array.from({ length: 40 }, (_, i) => row(i)).join('');
+    const note = (n) => `<sup>${n}</sup> A made-up exception number ${n}.`;
+    const inside = `<tr><td colspan="2">${note(1)}</td></tr><tr><td colspan="2">${note(2)}</td></tr>`;
+    for (const table of [
+        `<table>${rows}${inside}</table>`,
+        `<table>${rows}</table><p>${note(1)}</p><p>${note(2)}</p>`,
+        `<table>${rows}</table><ul><li>${note(1)}</li><li>${note(2)}</li></ul>`
+    ]) {
+        const passages = chunkPublication(parse(page(TITLE, `<h2>Filing</h2>${table}`)));
+        assert.ok(passages.length > 1);
+        const { text } = passages.find((passage) => passage.text.includes('Made-up test 1 [2]'));
+        assert.match(text, /\[2\] A made-up exception number 2\./);
+        assert.doesNotMatch(text, /exception number 1/);
+    }
+});
+
 test('navigation, scripts, styles, header, footer and contents are dropped', () => {
     const text = parse()
         .sections.flatMap(({ headings, text }) => [...headings, text])
         .join('\n');
     assert.doesNotMatch(text, /Skip to|Site header|Site footer|Home|Pay|Table of Contents|dataLayer|track|hidden/);
+});
+
+/** A link as irs.gov writes them, in the contents and in the text. */
+const link = (text, attributes = '') => `<a class="text-overflow xmlbc-link" href="#id1" ${attributes}>${text}</a>`;
+
+/** A page laid out as on irs.gov: the contents in a column beside the publication. */
+const withContents = (book) =>
+    `<html><body><main><div class="row">
+        <div class="col-md-4"><ul>
+            <li>${link('Publication 999 - Introductory Material', 'data-toggle="collapse" role="button"')}
+                <ul class="collapse show" id="id1"><li>${link('Reminders')}</li></ul></li>
+            <li>${link('How To Get Tax Help', 'data-toggle="collapse" role="button"')}</li>
+        </ul></div>
+        <div class="col-md-8"><div class="book">
+            <div class="titlepage">
+                <h1>${TITLE}</h1>
+                <p class="pubdate">For use in preparing <em>2025</em> Returns</p>
+            </div>
+            ${book}
+        </div></div>
+    </div></main></body></html>`;
+
+test("a page's table of contents gives no section or passage", () => {
+    const publication = parse(withContents('<h2>Reminders</h2><p>File on time.</p>'));
+    assert.deepEqual(publication.sections, [{ headings: ['Reminders'], url: PAGE, text: 'File on time.' }]);
+    assert.deepEqual(
+        chunkPublication(publication).map(({ text }) => text),
+        ['File on time.']
+    );
+});
+
+test('text before the first heading is kept, as is a list of links in the text', () => {
+    const book = `<p>Reprint freely.</p><h2>Reminders</h2><ul><li>${link('Filing late.')}</li></ul>`;
+    assert.deepEqual(
+        parse(withContents(book)).sections.map(({ headings, text }) => ({ headings, text })),
+        [
+            { headings: [], text: 'Reprint freely.' },
+            { headings: ['Reminders'], text: '- Filing late.' }
+        ]
+    );
 });
 
 test('without a main element the body is read', () => {

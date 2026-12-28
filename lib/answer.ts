@@ -16,6 +16,7 @@ In your answer:
 - Mention the conditions and exceptions that apply.
 - State the tax year the passages are for.
 - If the answer depends on a fact the question doesn't give, say what the passages say that makes it matter, with citations, and ask for that fact.
+- Some figures are in a lookup table, with a row for each range of amounts. If the passages show the table but not the row the question needs, say that the figure is in that table, name it and cite it.
 - If the passages don't answer the question, say so plainly and don't guess.
 - Be concise and use plain language.
 - Start with the direct answer, in one or two sentences on their own.

@@ -548,6 +548,27 @@ footer {
     font-size: 0.875rem;
 }
 
-footer p {
+footer .wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1.5rem;
+}
+
+footer p,
+footer form {
     margin: 0;
+}
+
+footer button {
+    padding: 0.125rem 0.625rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--tint);
+    color: inherit;
+}
+
+footer button:hover {
+    border-color: var(--field-line);
 }

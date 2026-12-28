@@ -8,6 +8,7 @@ import { LIMITS } from '../lib/limits.ts';
 import { DEFAULT_SEARCH_LIMIT } from '../lib/store.ts';
 import AskForm from './ask-form.tsx';
 import { AnswerIcon, GitHubIcon, IndexIcon, SearchIcon, SplitIcon } from './icons.tsx';
+import OwnerSignIn from './owner-sign-in.tsx';
 
 const REPO = 'https://github.com/stevehetzl/irs-rag';
 
@@ -85,6 +86,7 @@ export default function Home() {
                         Built by <a href="https://stevehetzel.com">Steve Hetzel</a>. Not affiliated with the IRS, and
                         not tax advice.
                     </p>
+                    <OwnerSignIn />
                 </div>
             </footer>
         </>

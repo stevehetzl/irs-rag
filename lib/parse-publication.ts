@@ -1,6 +1,8 @@
 import { load, type CheerioAPI } from 'cheerio';
 import type { AnyNode, Element } from 'domhandler';
-import type { Publication, Section, Table } from './chunk.ts';
+import type { Publication } from './chunk.ts';
+import { hasMarker } from './footnotes.ts';
+import { addLookupNotes, readLookup, type ParsedSection, type ParsedTable } from './lookup-table.ts';
 
 /** Elements that are no part of a publication's text. */
 const DROPPED = [
@@ -19,7 +21,12 @@ const DROPPED = [
     '[role="banner"]',
     '[role="contentinfo"]',
     // A table of contents
-    '.toc'
+    '.toc',
+    // The contents beside a publication on irs.gov, known by the items that open and close. The
+    // cross-references in the text are links of the same class, but never do.
+    'ul:has(> li > a.xmlbc-link[data-toggle="collapse"])',
+    // The title page's "For use in preparing 2025 Returns"
+    '.titlepage .pubdate'
 ].join(', ');
 
 /** The text of a superscript that marks a footnote, unlike an ordinal's "st". */
@@ -32,7 +39,7 @@ const BLOCKS = new Set(
 
 type Heading = { level: number; text: string; anchor?: string };
 /** A paragraph, list or table as text, with where its tables are in it. */
-type Text = { text: string; tables: Table[] };
+type Text = { text: string; tables: ParsedTable[] };
 type Block = Text | Heading;
 
 /** Reads a publication's web page. `url` is the page's address, which sections link into. */
@@ -52,7 +59,7 @@ export function parsePublication(html: string, number: string, url: string): Pub
     $(DROPPED).remove();
     const main = $('main, [role="main"]').first();
 
-    const sections: Section[] = [];
+    const sections: ParsedSection[] = [];
     const open: Heading[] = [];
     let paragraphs: Text[] = [];
     const endSection = () => {
@@ -83,7 +90,14 @@ export function parsePublication(html: string, number: string, url: string): Pub
         throw new Error(`No sections found for Publication ${number} at ${url}`);
     }
 
-    return { number, title, taxYear: Number(year), sections };
+    const noted = addLookupNotes(sections);
+    return {
+        number,
+        title,
+        taxYear: Number(year),
+        sections: noted.sections,
+        ...(noted.notes.length > 0 && { lookupNotes: noted.notes })
+    };
 }
 
 /** The nodes' paragraphs, lists, tables and headings, in document order. */
@@ -183,21 +197,25 @@ function listText($: CheerioAPI, list: Element): Text {
 function tableText($: CheerioAPI, table: Element): Text {
     const captions = $(table).children('caption').toArray().map((element) => flatten($, element)).filter(Boolean);
     const rows = tableRows($, table)
-        .map(({ cells, inHead }) => ({ line: cells.join(' | ').trim(), inHead }))
+        .map(({ cells, inHead }) => ({ cells, line: cells.join(' | ').trim(), inHead }))
         .filter(({ line }) => line);
     const lines = [...captions, ...rows.map(({ line }) => line)];
     // Only the header rows above all the others
     const firstBodyRow = rows.findIndex(({ inHead }) => !inHead);
     const headerLines = captions.length + (firstBodyRow === -1 ? rows.length : firstBodyRow);
+    const lookup = readLookup(rows.map(({ cells }) => cells));
+    const text = lines.join('\n');
+    // A table with footnote markers is listed too, so that its footnotes can be kept with its rows
+    const listed = headerLines || lookup || hasMarker(text);
     return {
-        text: lines.join('\n'),
-        tables: headerLines ? [{ start: 0, lines: lines.length, headerLines }] : []
+        text,
+        tables: listed ? [{ start: 0, lines: lines.length, headerLines, ...(lookup && { lookup }) }] : []
     };
 }
 
 /** The texts one after another, with their tables where they end up. */
 function joinTexts(texts: Text[], separator: '\n' | '\n\n'): Text {
-    const tables: Table[] = [];
+    const tables: ParsedTable[] = [];
     let line = 0;
     for (const { text, tables: own } of texts) {
         tables.push(...own.map((table) => ({ ...table, start: table.start + line })));

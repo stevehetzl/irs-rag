@@ -54,6 +54,15 @@ It needs these environment variables, except for a dry run:
 It prints each publication's title, tax year, and section and passage counts. One that fails keeps
 its old passages and doesn't stop the others, and the command then exits with an error.
 
+A lookup table, such as the EIC Table, has a row for each range of amounts, too many for a search to
+pick the right ones reliably, and no row says what the largest amount is. So loading adds a note to
+each passage of such a table (`lib/lookup-table.ts`): the range its rows cover, its columns and the
+largest amount in each. The command prints these notes, to be checked against irs.gov.
+
+A table split over passages keeps its footnotes with the rows that refer to them: a passage whose
+rows are marked `[2]` also ends with footnote 2 (`lib/footnotes.ts`), up to 1,000 characters of
+footnotes.
+
 ## Asking a question
 
 The home page takes a question and shows the answer, with numbered citations and their sources. It
@@ -69,7 +78,8 @@ the passages don't answer it. A refused or failed question gets `{"error": "..."
 
 Each question costs money, so there are limits, set in `lib/limits.ts`: 10 an hour for each visitor
 and 50 a day (UTC) for the whole site. They are counted in the database, where a visitor is only an
-HMAC of the IP address. Questions aren't stored or logged.
+HMAC of the IP address. Questions aren't stored or logged. The owner, signed in (below), is not held
+to these limits, and their questions aren't counted.
 
 The route needs these environment variables, and the schema applied (`npm run db:setup`). The build
 needs none of them.
@@ -80,6 +90,31 @@ needs none of them.
 | `VOYAGE_API_KEY` | A Voyage API key, for embedding the question |
 | `DATABASE_URL` | The database's connection string |
 | `RATE_LIMIT_SECRET` | A long random string, the key for the HMAC of visitors' IP addresses |
+
+## Owner sign-in
+
+The site's owner can sign in with GitHub, from the link in the footer, and ask without the limits
+above. There are no accounts for visitors: every other GitHub account is refused. The Anthropic
+workspace's monthly cap still holds for everyone.
+
+Sign-in asks GitHub for no scope, only the public profile, and doesn't keep GitHub's token. The
+session is a signed cookie that lasts 7 days.
+
+To set it up, make an OAuth app on GitHub: Settings › Developer settings › OAuth Apps › New OAuth
+App. Give it the site's address as the homepage URL, and that address followed by `/auth/callback`
+as the authorization callback URL (locally, `http://localhost:3000/auth/callback`; an OAuth app has
+one callback URL, so local use needs an app of its own). Then generate a client secret, and set:
+
+| Variable | What it is |
+| --- | --- |
+| `GITHUB_CLIENT_ID` | The OAuth app's client ID |
+| `GITHUB_CLIENT_SECRET` | The OAuth app's client secret |
+| `SESSION_SECRET` | A random string of at least 32 characters, the key that signs sessions (`openssl rand -hex 32` makes one) |
+| `OWNER_GITHUB_ID` | The numeric id of the owner's account, not the login, which can change hands: the `id` at `https://api.github.com/users/<login>` |
+
+With any of them missing, or a shorter `SESSION_SECRET`, there is no sign-in: the link is hidden,
+`/auth/github`, `/auth/callback`, `/auth/signout` and `/api/me` answer 404, and the rest of the site
+works the same. Changing `SESSION_SECRET` signs the owner out everywhere.
 
 The site's name and the description that search engines show are in `site.json`. CI (`.github/workflows/ci.yml`)
 runs lint, the tests and the build on every pull request, with the Node version in `.nvmrc`.
