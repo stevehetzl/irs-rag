@@ -7,7 +7,7 @@ others). `CLAUDE.md` only imports this file.
 
 **A RAG app that answers questions about IRS publications, with citations.** It retrieves the
 passages that bear on a question and answers from them, saying which publication each part of the
-answer comes from. So far the repo holds only the starter page; the work is on the board.
+answer comes from. So far the page is still the starter; the work is on the board.
 
 Decided by the owner:
 
@@ -26,8 +26,10 @@ Stack: **Next.js 16** (App Router, TypeScript, React 19) on Node 24.
 Layout:
 
 - `app/`: pages and API routes.
-- `lib/` (not there yet): logic. Keep pure logic (chunking, ranking, building prompts, mapping
-  citations) in its own modules, so it can be tested without the network.
+- `lib/`: logic. Keep pure logic (chunking, ranking, building prompts, mapping citations) in its
+  own modules, so it can be tested without the network. The tests import these `.ts` files
+  directly, so use only type syntax that can be erased (no enums), and import between them with
+  the `.ts` extension.
 - `test/`: `node --test` tests, `*.test.mjs`.
 - `site.json`: the name and description the home page shows.
 
