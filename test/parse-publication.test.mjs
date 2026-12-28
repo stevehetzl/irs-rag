@@ -164,6 +164,24 @@ test('without a thead only the caption is marked, and without either nothing is'
     assert.equal(bare.tables, undefined);
 });
 
+test("a split table's passage with a row marked [2] also holds footnote 2", () => {
+    const row = (i) => `<tr><td>Made-up test ${i}${i === 1 ? '<sup>2</sup>' : ''}</td><td>${'No. '.repeat(20)}</td></tr>`;
+    const rows = Array.from({ length: 40 }, (_, i) => row(i)).join('');
+    const note = (n) => `<sup>${n}</sup> A made-up exception number ${n}.`;
+    const inside = `<tr><td colspan="2">${note(1)}</td></tr><tr><td colspan="2">${note(2)}</td></tr>`;
+    for (const table of [
+        `<table>${rows}${inside}</table>`,
+        `<table>${rows}</table><p>${note(1)}</p><p>${note(2)}</p>`,
+        `<table>${rows}</table><ul><li>${note(1)}</li><li>${note(2)}</li></ul>`
+    ]) {
+        const passages = chunkPublication(parse(page(TITLE, `<h2>Filing</h2>${table}`)));
+        assert.ok(passages.length > 1);
+        const { text } = passages.find((passage) => passage.text.includes('Made-up test 1 [2]'));
+        assert.match(text, /\[2\] A made-up exception number 2\./);
+        assert.doesNotMatch(text, /exception number 1/);
+    }
+});
+
 test('navigation, scripts, styles, header, footer and contents are dropped', () => {
     const text = parse()
         .sections.flatMap(({ headings, text }) => [...headings, text])
