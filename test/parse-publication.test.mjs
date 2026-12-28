@@ -1,0 +1,129 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { parsePublication } from '../lib/parse-publication.ts';
+
+const PAGE = 'https://example.com/publications/p999';
+const fixture = readFileSync(new URL('fixtures/publication.html', import.meta.url), 'utf8');
+
+const parse = (html = fixture) => parsePublication(html, '999', PAGE);
+
+/** A page with this heading and body. */
+const page = (heading, body = '<h2>Filing</h2><p>Text.</p>') =>
+    `<html><body><main><h1>${heading}</h1>${body}</main></body></html>`;
+
+const TITLE = 'Publication 999 (2025), A Made-up Publication';
+
+const section = (heading) => parse().sections.find(({ headings }) => headings.at(-1) === heading);
+
+test('the number, title and tax year come back with the sections', () => {
+    const { number, title, taxYear } = parse();
+    assert.deepEqual({ number, title, taxYear }, { number: '999', title: 'A Made-up Publication', taxYear: 2025 });
+});
+
+test('headings nest by their levels, without the page title', () => {
+    assert.deepEqual(
+        parse().sections.map(({ headings }) => headings),
+        [
+            [],
+            ['Who Must File'],
+            ['Who Must File', 'Dependents'],
+            ['Who Must File', 'Dependents', 'Students'],
+            ['Who Must File', 'Filing Limits'],
+            ['How To Get Tax Help']
+        ]
+    );
+});
+
+test("a section links to its own heading's anchor, or else to the page", () => {
+    assert.deepEqual(
+        parse().sections.map(({ url }) => url),
+        [
+            PAGE,
+            // Inside the heading
+            `${PAGE}#en_US_2025_publink2`,
+            // Just before the heading
+            `${PAGE}#en_US_2025_publink3`,
+            // None, so not the parent's either
+            PAGE,
+            // The heading's id
+            `${PAGE}#filing-limits`,
+            PAGE
+        ]
+    );
+});
+
+test('an anchor with text after it does not belong to the next heading', () => {
+    const html = page(TITLE, '<a id="note"></a><p>Text.</p><h2>Filing</h2><p>More.</p>');
+    assert.equal(parse(html).sections.at(-1).url, PAGE);
+});
+
+test('a paragraph is one line, with links and other inline elements in place', () => {
+    assert.equal(section('Who Must File').text, 'You must file if your income is over the limit1.');
+    assert.equal(section('How To Get Tax Help').text, 'Ask a made-up preparer.');
+});
+
+test('a list is one item per line, with nested lists indented', () => {
+    assert.equal(
+        section('Dependents').text,
+        [
+            'A dependent may have to file if any of these apply.',
+            '',
+            '- Earned income was over the limit.',
+            '- You owe other taxes, such as:',
+            '  1. Household employment tax.',
+            '  2. Self-employment tax.'
+        ].join('\n')
+    );
+});
+
+test('a table is one line per row, with cells separated', () => {
+    assert.equal(
+        section('Filing Limits').text,
+        [
+            'Table 1. Filing Limits',
+            '',
+            'If your status is | and you are | file if income is at least',
+            'Single | under 65 | $1,000',
+            '65 or older | $2,000'
+        ].join('\n')
+    );
+});
+
+test("a table's caption goes with its rows, and a table in a cell stays in the cell", () => {
+    const inner = '<table><tr><td>B</td><td>C</td></tr></table>';
+    const table = `<table><caption>Limits</caption><tr><td>A</td><td>${inner}</td></tr></table>`;
+    assert.equal(parse(page(TITLE, `<h2>Filing</h2>${table}`)).sections[0].text, 'Limits\nA | B | C');
+});
+
+test('navigation, scripts, styles, header, footer and contents are dropped', () => {
+    const text = parse()
+        .sections.flatMap(({ headings, text }) => [...headings, text])
+        .join('\n');
+    assert.doesNotMatch(text, /Skip to|Site header|Site footer|Home|Pay|Table of Contents|dataLayer|track|hidden/);
+});
+
+test('without a main element the body is read', () => {
+    const html = `<body><header><h1>${TITLE}</h1></header><h2>Filing</h2><p>Text.</p><footer>Footer</footer></body>`;
+    assert.deepEqual(parse(html).sections, [{ headings: ['Filing'], url: PAGE, text: 'Text.' }]);
+});
+
+test('a page without the title of this publication is an error', () => {
+    for (const heading of ['Page Not Found', 'Publication 9990 (2025), Another', 'Publication 999 (2025)']) {
+        assert.throws(() => parse(page(heading)), /No title found for Publication 999/, heading);
+    }
+});
+
+test('a title without a tax year is an error, whatever years the text names', () => {
+    const body = '<h2>Filing</h2><p>For use in preparing 2025 Returns</p>';
+    for (const year of ['', ' (Rev. December 2024)', ' (12/2024)']) {
+        const heading = `Publication 999${year}, A Made-up Publication`;
+        assert.throws(() => parse(page(heading, body)), /No tax year found for Publication 999/, heading);
+    }
+});
+
+test('a page with no sections is an error', () => {
+    for (const body of ['', '<p>Text with no heading.</p>', '<h2>A heading with no text</h2>']) {
+        assert.throws(() => parse(page(TITLE, body)), /No sections found for Publication 999/, body);
+    }
+});
