@@ -1,6 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import pg from 'pg';
-import { ask, readQuestion, type Services } from '../../../lib/ask.ts';
+import { OWNER, ask, readQuestion, type Services } from '../../../lib/ask.ts';
+import { readAuthConfig } from '../../../lib/auth.ts';
+import { readSession } from '../../../lib/session.ts';
 import { createVoyageEmbedder } from '../../../lib/voyage.ts';
 
 export const runtime = 'nodejs';
@@ -49,8 +51,14 @@ function clientIp(headers: Headers): string {
     return headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
 }
 
+/** Who is asking: the owner, only with a session that can be verified, or else a visitor's address. */
+function asker(headers: Headers): string | typeof OWNER {
+    const config = readAuthConfig(process.env);
+    return config && readSession(headers.get('cookie'), config) ? OWNER : clientIp(headers);
+}
+
 export async function POST(request: Request): Promise<Response> {
     const read = await readQuestion(request);
-    const { status, body } = 'status' in read ? read : await ask(read.question, clientIp(request.headers), connect);
+    const { status, body } = 'status' in read ? read : await ask(read.question, asker(request.headers), connect);
     return Response.json(body, { status });
 }
