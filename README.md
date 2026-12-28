@@ -81,6 +81,6 @@ needs none of them.
 | `DATABASE_URL` | The database's connection string |
 | `RATE_LIMIT_SECRET` | A long random string, the key for the HMAC of visitors' IP addresses |
 
-The name and description on the home page are in `site.json`. CI (`.github/workflows/ci.yml`)
+The site's name and the description that search engines show are in `site.json`. CI (`.github/workflows/ci.yml`)
 runs lint, the tests and the build on every pull request, with the Node version in `.nvmrc`.
 How changes are made here: `AGENTS.md`.

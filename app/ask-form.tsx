@@ -129,16 +129,17 @@ function AnswerText({ blocks }: { blocks: AnswerBlock[] }) {
                         </p>
                     );
                 }
-                const List = block.ordered ? 'ol' : 'ul';
+                const items = block.items.map(({ label, inlines }, item) => (
+                    <li key={item}>
+                        {label && <strong>{label}:</strong>}
+                        <Words inlines={inlines} />
+                    </li>
+                ));
+                if (block.start === null) return <ul key={index}>{items}</ul>;
                 return (
-                    <List key={index}>
-                        {block.items.map(({ label, inlines }, item) => (
-                            <li key={item}>
-                                {label && <strong>{label}:</strong>}
-                                <Words inlines={inlines} />
-                            </li>
-                        ))}
-                    </List>
+                    <ol key={index} start={block.start}>
+                        {items}
+                    </ol>
                 );
             })}
         </section>

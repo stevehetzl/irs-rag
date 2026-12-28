@@ -3,10 +3,11 @@ import type { CitedPart } from './citations.ts';
 /** Some of an answer's words. `marked` ones cite a source, whose numbers follow the last of them. */
 export type Inline = { text: string; marked: boolean; citations: number[] };
 
+/** A list's `start` is its first item's number, or null in a bulleted one. */
 export type AnswerBlock =
     | { kind: 'heading'; text: string }
     | { kind: 'paragraph'; inlines: Inline[] }
-    | { kind: 'list'; ordered: boolean; items: ListItem[] };
+    | { kind: 'list'; start: number | null; items: ListItem[] };
 
 /** `label` is what an item starts with before a colon, as in "Age: under 19". */
 export type ListItem = { label: string | null; inlines: Inline[] };
@@ -30,11 +31,12 @@ export function answerBlocks(parts: CitedPart[]): AnswerBlock[] {
         const text = plain(line);
         const marker = listMarker(text);
         if (marker) {
-            const ordered = NUMBER.test(text);
+            // As written, since a list can go on after a line that isn't in it
+            const start = NUMBER.test(text) ? parseInt(marker, 10) : null;
             const item = listItem(dropStart(line, marker.length));
             const last = blocks.at(-1);
-            if (last?.kind === 'list' && last.ordered === ordered) last.items.push(item);
-            else blocks.push({ kind: 'list', ordered, items: [item] });
+            if (last?.kind === 'list' && (last.start === null) === (start === null)) last.items.push(item);
+            else blocks.push({ kind: 'list', start, items: [item] });
         } else if (isHeading(line, lines[index + 1])) {
             blocks.push({ kind: 'heading', text: text.trim().slice(0, -1) });
         } else {

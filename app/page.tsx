@@ -71,8 +71,8 @@ export default function Home() {
                             </li>
                             <li>Each question stands alone. It doesn’t remember the one before.</li>
                             <li>
-                                An answer costs about two cents to write, so visitors get {LIMITS.visitorPerHour}{' '}
-                                questions an hour.
+                                An answer costs about two cents to write, so there’s a limit: {LIMITS.visitorPerHour}{' '}
+                                questions an hour for each visitor, and {LIMITS.sitePerDay} a day for everyone together.
                             </li>
                         </ul>
                     </section>

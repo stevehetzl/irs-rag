@@ -19,7 +19,7 @@ test('paragraphs, a heading and its list are told apart', () => {
         { kind: 'heading', text: 'Exceptions' },
         {
             kind: 'list',
-            ordered: false,
+            start: null,
             items: [
                 { label: 'Blind', inlines: [said(' you get'), said(' '), cited('$17,750', 2)] },
                 { label: null, inlines: [said('You itemize')] }
@@ -33,13 +33,14 @@ test('a list marker split over two parts is removed', () => {
     assert.deepEqual(list.items, [{ label: null, inlines: [cited('Under 19', 3)] }]);
 });
 
-test('numbered lines make an ordered list, apart from a bulleted one', () => {
-    const blocks = answerBlocks([part('1. Married?\n2. Children?\n- Other')]);
+test('numbered lines make a list of their own, which goes on from its number after a break', () => {
+    const blocks = answerBlocks([part('1. Married?\n2. Children?\n- Other\n3. Income?')]);
     assert.deepEqual(
-        blocks.map(({ kind, ordered, items }) => [kind, ordered, items.length]),
+        blocks.map(({ kind, start, items }) => [kind, start, items.length]),
         [
-            ['list', true, 2],
-            ['list', false, 1]
+            ['list', 1, 2],
+            ['list', null, 1],
+            ['list', 3, 1]
         ]
     );
 });

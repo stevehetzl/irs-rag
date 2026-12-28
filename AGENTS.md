@@ -39,7 +39,8 @@ Layout:
 - `db/schema.sql`: the database's schema, safe to run more than once.
 - `scripts/`: commands run by hand, such as `db-setup.mjs`.
 - `test/`: `node --test` tests, `*.test.mjs`.
-- `site.json`: the name and description the home page shows. `publications.json`: what is loaded, listed
+- `site.json`: the site's name, on the home page and in its title, and the description for search
+  engines. `publications.json`: what is loaded, listed
   there by title.
 - The look: ledger-paper greens (`app/globals.css`, light and dark), and one other colour, the logo's
   amber, which only marks what a source backs up. Icons are drawn in `app/icons.tsx`; no icon package,
