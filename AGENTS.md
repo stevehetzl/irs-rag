@@ -7,7 +7,8 @@ others). `CLAUDE.md` only imports this file.
 
 **A RAG app that answers questions about IRS publications, with citations.** It retrieves the
 passages that bear on a question and answers from them, saying which publication each part of the
-answer comes from. So far the page is still the starter; the work is on the board.
+answer comes from. The home page takes a question and shows the answer with its sources; further
+work is on the board.
 
 Decided by the owner:
 
