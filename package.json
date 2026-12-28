@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "db:setup": "node scripts/db-setup.mjs",
+    "ingest": "node scripts/ingest.mjs",
     "test": "node --test \"test/*.test.mjs\""
   },
   "dependencies": {
