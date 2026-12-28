@@ -95,6 +95,24 @@ test('a header too long to repeat leaves the note to go with every row', () => {
     assert.ok(chunkPublication(publication).every(({ text }) => !text.endsWith(note)));
 });
 
+test('a note longer than a repeated header may be still goes with every row', () => {
+    const long = `Single ${'and a made-up condition '.repeat(40)}applies`;
+    const publication = parse(`<h2>Credit Table</h2>${table(ranges(300), header(long))}`);
+    const [note] = publication.lookupNotes;
+    const passages = passagesWithRows(publication);
+
+    assert.ok(note.length > MAX_PASSAGE_LENGTH / 2);
+    assert.ok(passages.length > 2);
+    assert.ok(passages.every(({ text }) => text.includes(note) && text.length <= MAX_PASSAGE_LENGTH));
+});
+
+test('a note too long to leave room for the rows is an error, not left out', () => {
+    const long = `Single ${'and a made-up condition '.repeat(60)}applies`;
+    const publication = parse(`<h2>Credit Table</h2>${table(ranges(300), header(long))}`);
+
+    assert.throws(() => chunkPublication(publication), /note is too long to go with its rows/);
+});
+
 test('a lookup table in a list, without a thead, still gets its note', () => {
     const rows = [...header(), ...ranges(MIN_LOOKUP_ROWS)];
     const publication = parse(`<h2>Filing</h2><ul><li>Look it up:<table>${htmlRows(rows)}</table></li></ul>`);
