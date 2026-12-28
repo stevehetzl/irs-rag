@@ -18,9 +18,11 @@ Decided by the owner:
 - Local embedding and reranking models, and fine-tuning one, come after that. Keep embedding and
   reranking behind small interfaces, so a model can be swapped.
 - Embeddings are Voyage's `voyage-4`, with 1,024 dimensions.
+- The vector store is Postgres with pgvector, hosted on Neon. Use plain Postgres and nothing
+  specific to Neon, since the app also deploys to AWS.
 
-Not decided yet: the vector store and the model that writes the answers. An issue that needs one
-of these names it; don't choose one on the side. Record each choice here.
+Not decided yet: the model that writes the answers. An issue that needs it names it; don't choose
+one on the side. Record each choice here.
 
 Stack: **Next.js 16** (App Router, TypeScript, React 19) on Node 24.
 
@@ -31,6 +33,8 @@ Layout:
   own modules, so it can be tested without the network. The tests import these `.ts` files
   directly, so use only type syntax that can be erased (no enums), and import between them with
   the `.ts` extension.
+- `db/schema.sql`: the database's schema, safe to run more than once.
+- `scripts/`: commands run by hand, such as `db-setup.mjs`.
 - `test/`: `node --test` tests, `*.test.mjs`.
 - `site.json`: the name and description the home page shows.
 
@@ -38,6 +42,8 @@ Layout:
 
 Node 24 (`.nvmrc`). `npm install`, then `npm run dev` (http://localhost:3000). `npm test` runs the
 tests, `npm run lint` ESLint and `npm run build` the production build, which also checks the types.
+`npm run db:setup` applies `db/schema.sql` to the database in `DATABASE_URL`; the tests and the
+build need no database.
 
 The agents check their work with:
 
