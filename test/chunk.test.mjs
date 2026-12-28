@@ -101,6 +101,61 @@ test('only a line over the limit is cut, and the lines around it stay apart', ()
     ]);
 });
 
+const HEADER = ['Table 1. Made-up amounts', 'Filing status | Age | Amount'];
+const ROWS = Array.from({ length: 150 }, (_, i) => `Made-up status ${i} | Under 65 | $${1000 + i}`);
+
+/** A section holding the intro, if any, and a table whose first `headerLines` lines are its header. */
+const tableSection = (headerLines, lines, intro = '') => ({
+    ...section([intro, lines.join('\n')].filter(Boolean).join('\n\n')),
+    tables: [{ start: intro ? intro.split('\n').length + 1 : 0, lines: lines.length, headerLines }]
+});
+
+test('each passage of a split table starts with its caption and header rows', () => {
+    const parts = texts(tableSection(2, [...HEADER, ...ROWS]));
+    assert.ok(parts.length > 2);
+    assert.ok(parts.every((part) => part.length <= MAX_PASSAGE_LENGTH));
+    assert.ok(parts.every((part) => part.startsWith(`${HEADER.join('\n')}\nMade-up status`)));
+    assert.deepEqual(parts.flatMap((part) => part.split('\n').slice(HEADER.length)), ROWS);
+});
+
+test('a table without header rows has no row repeated', () => {
+    assertSplitBetweenLines(ROWS);
+});
+
+test('only the rows of a table get its header, not the lines after it', () => {
+    const intro = sentence(100);
+    const after = Array.from({ length: 80 }, (_, i) => `- Made-up item ${i} after the table`);
+    const input = tableSection(2, [...HEADER, ...ROWS.slice(0, 60)], intro);
+    const parts = texts({ ...input, text: `${input.text}\n\n${after.join('\n')}` });
+    assert.ok(parts[0].startsWith(`${intro}\n\n${HEADER.join('\n')}\n`));
+    assert.ok(parts[1].startsWith(`${HEADER.join('\n')}\n`));
+    assert.ok(parts.length > 2);
+    assert.ok(parts.slice(2).every((part) => !part.includes(HEADER[1])));
+});
+
+test("a table's header is not left at the end of a passage without a row", () => {
+    const intro = sentence(MAX_PASSAGE_LENGTH - HEADER.join('\n').length - 10);
+    const parts = texts(tableSection(2, [...HEADER, ...ROWS], intro));
+    assert.equal(parts[0], intro);
+    assert.ok(parts[1].startsWith(`${HEADER.join('\n')}\n${ROWS[0]}\n`));
+});
+
+test('a row too long to go under the header is cut, each part under the header', () => {
+    const rows = [sentence(1990), sentence(3000, 'form'), 'a'.repeat(2500)];
+    const parts = texts(tableSection(2, [...HEADER, ...rows]));
+    assert.ok(parts.every((part) => part.length <= MAX_PASSAGE_LENGTH));
+    assert.ok(parts.every((part) => part.startsWith(`${HEADER.join('\n')}\n`)));
+    const bodies = parts.map((part) => part.slice(HEADER.join('\n').length + 1));
+    assert.equal(words(bodies).join(''), words(rows).join(''));
+});
+
+test('a header over half the limit is not repeated', () => {
+    const header = sentence(MAX_PASSAGE_LENGTH / 2 + 1, 'head');
+    const parts = texts(tableSection(1, [header, ...ROWS]));
+    assert.ok(parts.every((part) => part.length <= MAX_PASSAGE_LENGTH));
+    assert.deepEqual(parts.flatMap((part) => part.split('\n')), [header, ...ROWS]);
+});
+
 test('sections with no text are skipped', () => {
     const passages = chunkPublication(publication(section(''), section(' \n\n \n', 'Blank'), section('Text.', 'Full')));
     assert.deepEqual(passages.map(({ id, headings }) => [id, headings[1]]), [['p999-2025-0', 'Full']]);
