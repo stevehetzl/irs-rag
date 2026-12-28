@@ -156,7 +156,24 @@ test('a header over half the limit is not repeated', () => {
     assert.deepEqual(parts.flatMap((part) => part.split('\n')), [header, ...ROWS]);
 });
 
-const MARKED_ROWS = ROWS.map((row, i) => (i === 3 ? `${row} [2]` : i === 70 ? `${row} [3, 4]` : row));
+test("a note does not count toward a header's half, but the two must leave room for the rows", () => {
+    const note = `(Made-up note.) ${sentence(MAX_PASSAGE_LENGTH / 2 - 100, 'note')}`;
+    const passagesOf = (names) => {
+        const lines = [note, names, ...ROWS];
+        const tables = [{ start: 0, lines: lines.length, headerLines: 2, noteLines: 1 }];
+        const parts = texts({ ...section(lines.join('\n')), tables });
+        assert.ok(parts.length > 2);
+        assert.ok(parts.every((part) => part.length <= MAX_PASSAGE_LENGTH && part.startsWith(`${note}\n`)));
+        return parts;
+    };
+    const fits = sentence(500, 'head');
+    assert.ok(passagesOf(fits).every((part) => part.startsWith(`${note}\n${fits}\n`)));
+    // Under half of a passage by itself, but too long with the note
+    const over = sentence(800, 'head');
+    assert.equal(holding(passagesOf(over), over).length, 1);
+});
+
+const MARKED_ROWS =ROWS.map((row, i) => (i === 3 ? `${row} [2]` : i === 70 ? `${row} [3, 4]` : row));
 const NOTES = [1, 2, 3, 4].map((n) => `[${n}] Made-up exception number ${n}.`);
 
 /** The passages that hold the line. */

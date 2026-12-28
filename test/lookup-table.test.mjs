@@ -113,6 +113,40 @@ test('a note too long to leave room for the rows is an error, not left out', () 
     assert.throws(() => chunkPublication(publication), /note is too long to go with its rows/);
 });
 
+test('each passage of a table with long spanned headings holds its column names', () => {
+    const single = `Single ${'and a made-up condition '.repeat(18)}applies`;
+    const cell = (text, columns = 1) => `<th colspan="${columns}">${text}</th>`;
+    const head = [
+        [cell('', 2), cell('And your status is', 4)],
+        [cell('If the amount is', 2), cell(single, 2), cell('Joint', 2)],
+        [cell(''), cell(''), cell('0'), cell('1'), cell('0'), cell('1')],
+        [cell('At least'), cell('But less than'), cell('Your credit is', 2), cell('Your credit is', 2)]
+    ];
+    const rows = ranges(300).map((row) => [...row, '2', '3']);
+    const publication = parse(
+        `<h2>Credit Table</h2><table><thead>${head.map((row) => `<tr>${row.join('')}</tr>`).join('')}</thead>` +
+            `<tbody>${htmlRows(rows)}</tbody></table>`
+    );
+    const [note] = publication.lookupNotes;
+    const names = [
+        '|  | And your status is (columns 3–6)',
+        `If the amount is (columns 1–2) | ${single} (columns 3–4) | Joint (columns 5–6)`,
+        '|  | 0 | 1 | 0 | 1',
+        'At least | But less than | Your credit is (columns 3–4) | Your credit is (columns 5–6)'
+    ].join('\n');
+    const passages = passagesWithRows(publication);
+
+    // Written in every column, or counted with the note, the header rows would take over half a passage
+    assert.ok(single.length * 2 + 'And your status is | Your credit is | '.length * 4 > MAX_PASSAGE_LENGTH / 2);
+    assert.ok(note.length + names.length > MAX_PASSAGE_LENGTH / 2);
+    assert.ok(passages.length > 2);
+    for (const { text } of passages) {
+        assert.ok(text.includes(`${note}\n${names}\n`));
+        assert.ok(text.length <= MAX_PASSAGE_LENGTH);
+    }
+    assert.equal(passages.flatMap(({ text }) => text.match(/^[\d,]+ \| [\d,]+ \|/gm)).length, 300);
+});
+
 test('a lookup table in a list, without a thead, still gets its note', () => {
     const rows = [...header(), ...ranges(MIN_LOOKUP_ROWS)];
     const publication = parse(`<h2>Filing</h2><ul><li>Look it up:<table>${htmlRows(rows)}</table></li></ul>`);
