@@ -1,6 +1,9 @@
 /** The longest a passage's text may be, in characters. */
 export const MAX_PASSAGE_LENGTH = 2000;
 
+/** The least room that a table's note, repeated by itself, must leave in a passage for the rows. */
+const MIN_ROW_ROOM = 500;
+
 // Whitespace after closing punctuation, unless a lowercase letter follows (as in "e.g. the")
 const SENTENCE_BREAK = /(?<=[.!?]["'”’)\]]*)\s+(?![\sa-z])/;
 
@@ -10,7 +13,7 @@ export type Section = {
     url: string;
     /** Paragraphs separated by a blank line. */
     text: string;
-    /** The tables in the text that have a caption or header rows. */
+    /** The tables in the text that have a caption, header rows or a note. */
     tables?: Table[];
 };
 
@@ -22,6 +25,8 @@ export type Table = {
     lines: number;
     /** How many of its first lines are its caption and header rows. */
     headerLines: number;
+    /** How many of those are a note that must go with every row, even if the rest of them can't. */
+    noteLines?: number;
 };
 
 export type Publication = {
@@ -30,6 +35,8 @@ export type Publication = {
     title: string;
     taxYear: number;
     sections: Section[];
+    /** The notes added to its lookup tables (lib/lookup-table.ts). */
+    lookupNotes?: string[];
 };
 
 export type Passage = {
@@ -107,7 +114,7 @@ function countLineBreaks(text: string): number {
 /**
  * The paragraph itself if it fits, else its lines (such as a table's rows), cutting any that don't
  * fit. A table's caption and header rows stay with its first row, and go with each part of the rows
- * after it, unless they would take up over half of a passage.
+ * after it, unless they would take up over half of a passage. Then only its note does, if it has one.
  */
 function splitParagraph(paragraph: string, firstLine: number, tables: Table[]): Piece[] {
     if (paragraph.length <= MAX_PASSAGE_LENGTH) return [{ text: paragraph, separator: '\n\n' }];
@@ -115,27 +122,42 @@ function splitParagraph(paragraph: string, firstLine: number, tables: Table[]): 
     const pieces: Piece[] = [];
     lines.forEach((line, index) => {
         const lineNumber = firstLine + index;
-        // The table this line is a row of, below its caption and header rows
-        const table = tables.find(
-            ({ start, lines, headerLines }) => lineNumber >= start + headerLines && lineNumber < start + lines
-        );
-        const start = table ? table.start - firstLine : 0;
-        let header = table && lines.slice(start, start + table.headerLines).join('\n');
-        if (header && header.length > MAX_PASSAGE_LENGTH / 2) header = undefined;
+        const found = tables.find(({ start, lines }) => lineNumber >= start && lineNumber < start + lines);
+        const repeated = found && repeatedLines(lines.slice(found.start - firstLine), found);
+        // The table, if this line is below the lines of it that are repeated
+        const table = found && repeated && lineNumber >= found.start + repeated.count ? found : undefined;
+        const header = table && repeated?.text;
         const room = header ? MAX_PASSAGE_LENGTH - header.length - 1 : MAX_PASSAGE_LENGTH;
         const parts = splitLine(line, room).map((text, part): Piece => ({
             text,
             separator: part > 0 ? ' ' : index > 0 ? '\n' : '\n\n',
             header
         }));
-        if (table && header && lineNumber === table.start + table.headerLines) {
-            // One piece with the first row, so that a passage does not end between them
-            const [{ separator }] = pieces.splice(-table.headerLines);
+        if (table && repeated && lineNumber === table.start + repeated.count) {
+            // One piece with the line after them, so that a passage does not end between them
+            const [{ separator }] = pieces.splice(-repeated.count);
             parts[0] = { text: `${header}\n${parts[0].text}`, separator };
         }
         pieces.push(...parts);
     });
     return pieces;
+}
+
+/**
+ * The first lines of a table that go with its later rows: its caption and header rows if they take
+ * up no more than half of a passage, else its note if it has one. `lines` start with the table's
+ * first. A note too long to leave room for the rows is an error, rather than left out unnoticed.
+ */
+function repeatedLines(lines: string[], { headerLines, noteLines }: Table): { count: number; text: string } | undefined {
+    const header = lines.slice(0, headerLines).join('\n');
+    if (header && header.length <= MAX_PASSAGE_LENGTH / 2) return { count: headerLines, text: header };
+    if (!noteLines) return undefined;
+    const note = lines.slice(0, noteLines).join('\n');
+    const limit = MAX_PASSAGE_LENGTH - MIN_ROW_ROOM;
+    if (note.length > limit) {
+        throw new Error(`A table's note is too long to go with its rows: ${note.length} characters, over ${limit}`);
+    }
+    return { count: noteLines, text: note };
 }
 
 /** The line itself if it fits, else its sentences, with any that don't fit cut into words. */

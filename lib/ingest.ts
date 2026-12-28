@@ -23,7 +23,16 @@ export interface PassageStore {
 }
 
 export type Outcome =
-    | { number: string; ok: true; title: string; taxYear: number; sections: number; passages: number }
+    | {
+          number: string;
+          ok: true;
+          title: string;
+          taxYear: number;
+          sections: number;
+          passages: number;
+          /** The notes added to its lookup tables, to be checked against the publication. */
+          lookupNotes?: string[];
+      }
     | { number: string; ok: false; error: string };
 
 export type IngestOptions = {
@@ -64,7 +73,8 @@ export async function ingest({
                 title: publication.title,
                 taxYear: publication.taxYear,
                 sections: publication.sections.length,
-                passages: passages.length
+                passages: passages.length,
+                ...(publication.lookupNotes && { lookupNotes: publication.lookupNotes })
             };
         } catch (error) {
             outcome = { number, ok: false, error: error instanceof Error ? error.message : 'Unknown error' };

@@ -54,6 +54,11 @@ It needs these environment variables, except for a dry run:
 It prints each publication's title, tax year, and section and passage counts. One that fails keeps
 its old passages and doesn't stop the others, and the command then exits with an error.
 
+A lookup table, such as the EIC Table, has a row for each range of amounts, too many for a search to
+pick the right ones reliably, and no row says what the largest amount is. So loading adds a note to
+each passage of such a table (`lib/lookup-table.ts`): the range its rows cover, its columns and the
+largest amount in each. The command prints these notes, to be checked against irs.gov.
+
 ## Asking a question
 
 The home page takes a question and shows the answer, with numbered citations and their sources. It
