@@ -72,6 +72,35 @@ test('only a word over the limit is split mid-word', () => {
     ]);
 });
 
+/** Checks that the lines were split only between one another, into passages within the limit. */
+function assertSplitBetweenLines(lines) {
+    const parts = texts(section(lines.join('\n')));
+    assert.ok(parts.length > 1);
+    assert.ok(parts.every((part) => part.length <= MAX_PASSAGE_LENGTH));
+    assert.deepEqual(parts.flatMap((part) => part.split('\n')), lines);
+}
+
+test('a long table is split between rows, each still on its own line', () => {
+    const rows = Array.from({ length: 150 }, (_, i) => `Made-up status ${i} | Under 65 | $${1000 + i}`);
+    assertSplitBetweenLines(['Table 1. Made-up amounts', 'Filing status | Age | Amount', ...rows]);
+});
+
+test('a long list is split between items, each still on its own line and indented as before', () => {
+    const items = Array.from({ length: 60 }, (_, i) => [
+        `- Made-up item ${i}. It has a second sentence.`,
+        `  - A nested item of ${i}`
+    ]);
+    assertSplitBetweenLines(items.flat());
+});
+
+test('only a line over the limit is cut, and the lines around it stay apart', () => {
+    const sentences = [sentence(1200), sentence(1200, 'form')];
+    assert.deepEqual(texts(section(`Intro.\n\n- First\n- ${sentences.join(' ')}\n- Last`)), [
+        `Intro.\n\n- First\n- ${sentences[0]}`,
+        `${sentences[1]}\n- Last`
+    ]);
+});
+
 test('sections with no text are skipped', () => {
     const passages = chunkPublication(publication(section(''), section(' \n\n \n', 'Blank'), section('Text.', 'Full')));
     assert.deepEqual(passages.map(({ id, headings }) => [id, headings[1]]), [['p999-2025-0', 'Full']]);
