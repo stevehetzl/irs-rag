@@ -63,6 +63,35 @@ A table split over passages keeps its footnotes with the rows that refer to them
 rows are marked `[2]` also ends with footnote 2 (`lib/footnotes.ts`), up to 1,000 characters of
 footnotes.
 
+## Loading from the app
+
+The signed-in owner (below) can also load and remove publications through these routes. Visitors
+can't. What can be loaded is the list in `catalog.json`, by number: no address is ever taken from a
+request. `publications.json` stays the starting set for the command above.
+
+| Route | What it does |
+| --- | --- |
+| `POST /api/jobs` with `{"publication": "501"}` | Makes a job to load it and answers at once, with `{"job": {...}}` |
+| `GET /api/jobs` | The latest 100 jobs, newest first, as `{"jobs": [...]}` |
+| `DELETE /api/publications/501` | Removes its passages, unless a job of it is unfinished (409) |
+
+A request that isn't the owner's gets 401, and a `POST` or `DELETE` must also carry this site's
+`Origin`, or gets 403.
+
+A job is `waiting`, `downloading`, `splitting`, `embedding`, `storing`, `done` or `failed`, with
+`done` and `total` counting its passages, and a plain `error` when it failed. The old passages stay
+until all the new ones replace them in one transaction. One job runs at a time and the others wait
+in order, which the database's indexes make sure of. A running job with no update for 2 minutes
+counts as failed, as interrupted, and can be started again.
+
+The work goes on after the reply (`after()`, with `maxDuration` 300 in `app/api/jobs/route.ts`).
+One run starts no further job after its first minute. A job left waiting is started by the next
+`GET` or `POST` of `/api/jobs`.
+
+These routes need `DATABASE_URL` with the schema applied, `VOYAGE_API_KEY`, and the sign-in set up.
+Until `npm run db:setup` has made the `load_jobs` table, they answer that it has to be run, and the
+rest of the site works as before.
+
 ## Asking a question
 
 The home page takes a question and shows the answer, with numbered citations and their sources. It
