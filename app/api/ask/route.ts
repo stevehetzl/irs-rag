@@ -6,7 +6,8 @@ import { createVoyageEmbedder } from '../../../lib/voyage.ts';
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
-// Each service is given up on in time to reply within `maxDuration`
+// How long one attempt to use each service may take. Together they can be more than `maxDuration`,
+// so `ask` also has a deadline for the whole question.
 const DATABASE_TIMEOUT_MS = 5000;
 const EMBEDDING_TIMEOUT_MS = 5000;
 const ANSWER_TIMEOUT_MS = 45_000;
@@ -30,10 +31,13 @@ function connect(): Services {
     db.on('error', () => {});
     services = {
         db,
-        embedder: createVoyageEmbedder(VOYAGE_API_KEY, (url, init) =>
-            fetch(url, { ...init, signal: AbortSignal.timeout(EMBEDDING_TIMEOUT_MS) })
+        // No retries, here or for Claude: a visitor is waiting, and there is no time for them
+        embedder: createVoyageEmbedder(
+            VOYAGE_API_KEY,
+            (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(EMBEDDING_TIMEOUT_MS) }),
+            undefined,
+            0
         ),
-        // No retries: a second attempt could run past `maxDuration`
         claude: new Anthropic({ apiKey: ANTHROPIC_API_KEY, timeout: ANSWER_TIMEOUT_MS, maxRetries: 0 }),
         rateLimitSecret: RATE_LIMIT_SECRET
     };

@@ -118,6 +118,17 @@ test('retries run out', async () => {
     assert.equal(waits.length, MAX_RETRIES);
 });
 
+test('an embedder given no retries sends a request once', async () => {
+    let requests = 0;
+    const fetch = async () => {
+        requests++;
+        return status(503)();
+    };
+    const embedder = createVoyageEmbedder(KEY, fetch, async () => assert.fail('waited to retry'), 0);
+    assert.match((await failure(embedder.embedQuery('1'))).message, /status 503/);
+    assert.equal(requests, 1);
+});
+
 test('other error statuses fail at once, without the key', async () => {
     for (const code of [400, 401, 403, 404]) {
         const { embedder, requests, waits } = fake(status(code));

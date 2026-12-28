@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { MAX_BODY_BYTES, ask, readQuestion } from '../lib/ask.ts';
+import { DEADLINE_MS, MAX_BODY_BYTES, ask, readQuestion } from '../lib/ask.ts';
 import { LIMITS } from '../lib/limits.ts';
 import { createVoyageEmbedder } from '../lib/voyage.ts';
 
@@ -232,6 +232,31 @@ test("Voyage's status is logged, and nothing it said", async () => {
     const { status } = await ask(QUESTION, IP, () => services, (line) => logged.push(line));
     assert.equal(status, 503);
     assert.deepEqual(logged, ['Ask failed at the embedding step (status 402)']);
+});
+
+test('a question past its deadline is a 503, and no further step is started', async () => {
+    assert.ok(DEADLINE_MS < 60_000);
+    const logged = [];
+    let finishEmbedding;
+    let searches = 0;
+    const services = {
+        rateLimitSecret: SECRET,
+        db: {
+            async query(text) {
+                if (!text.includes('question_counts')) searches++;
+                return { rows: [{ visitor_ok: true, site_ok: true }] };
+            }
+        },
+        embedder: { model: 'made-up-model', embedQuery: () => new Promise((resolve) => (finishEmbedding = resolve)) },
+        claude: {}
+    };
+    const { status } = await ask(QUESTION, IP, () => services, (line) => logged.push(line), 10);
+    assert.equal(status, 503);
+
+    finishEmbedding([1, 0]);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(searches, 0);
+    assert.deepEqual(logged, ['Ask failed at the embedding step (status none)']);
 });
 
 const post = (body) => new Request('http://localhost/api/ask', { method: 'POST', body, duplex: 'half' });

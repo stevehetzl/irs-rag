@@ -8,6 +8,11 @@ export const MIN_QUESTION_CHARACTERS = 3;
 export const MAX_QUESTION_CHARACTERS = 500;
 /** The largest request body that is read. The longest question fits, even with every character escaped. */
 export const MAX_BODY_BYTES = 4096;
+/**
+ * How long answering a question may take in all. It is under the route's `maxDuration`, so that a
+ * slow question still gets a reply and is logged, instead of being cut off by the host.
+ */
+export const DEADLINE_MS = 55_000;
 
 const LIMIT_MESSAGES: Record<LimitReached, string> = {
     visitor: `You have reached the limit of ${LIMITS.visitorPerHour} questions an hour. Please try again later.`,
@@ -49,7 +54,8 @@ export async function ask(
     question: unknown,
     ip: string,
     connect: () => Services,
-    log: (message: string) => void = console.error
+    log: (message: string) => void = console.error,
+    deadlineMs: number = DEADLINE_MS
 ): Promise<Reply> {
     const text = typeof question === 'string' ? question.trim() : '';
     if (text.length < MIN_QUESTION_CHARACTERS || text.length > MAX_QUESTION_CHARACTERS) {
@@ -59,22 +65,40 @@ export async function ask(
         );
     }
     let step: Step = 'setup';
-    try {
+    let late = false;
+    // After the deadline, the step still running must not lead to another one
+    const start = (next: Step) => {
+        if (late) throw new Error('The deadline passed');
+        step = next;
+    };
+    const answer = async (): Promise<Reply> => {
         const { db, embedder, claude, rateLimitSecret } = connect();
-        step = 'limit check';
+        start('limit check');
         const reached = await countQuestion(db, hashVisitor(ip, rateLimitSecret));
         if (reached) return refuse(429, LIMIT_MESSAGES[reached]);
-        step = 'embedding';
+        start('embedding');
         const embedding = await embedder.embedQuery(text);
-        step = 'search';
+        start('search');
         const matches = await searchPassages(db, embedding, embedder.model);
-        step = 'answer';
+        start('answer');
         const passages = matches.map(({ passage }) => passage);
         return { status: 200, body: await writeAnswer(claude, text, passages) };
+    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+            late = true;
+            reject(new Error('The deadline passed'));
+        }, deadlineMs);
+    });
+    try {
+        return await Promise.race([answer(), deadline]);
     } catch (error) {
         const status = (error as { status?: unknown } | null)?.status;
         log(`Ask failed at the ${step} step (status ${typeof status === 'number' ? status : 'none'})`);
         return refuse(503, UNAVAILABLE);
+    } finally {
+        clearTimeout(timer);
     }
 }
 
