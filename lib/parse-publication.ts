@@ -20,7 +20,12 @@ const DROPPED = [
     '[role="banner"]',
     '[role="contentinfo"]',
     // A table of contents
-    '.toc'
+    '.toc',
+    // The contents beside a publication on irs.gov, known by the items that open and close. The
+    // cross-references in the text are links of the same class, but never do.
+    'ul:has(> li > a.xmlbc-link[data-toggle="collapse"])',
+    // The title page's "For use in preparing 2025 Returns"
+    '.titlepage .pubdate'
 ].join(', ');
 
 /** The text of a superscript that marks a footnote, unlike an ordinal's "st". */
