@@ -51,7 +51,8 @@ export function createVoyageEmbedder(
             if (response.ok) return response;
             const retryable = response.status === 429 || response.status >= 500;
             if (!retryable || retry === MAX_RETRIES) {
-                throw new Error(`Voyage request failed with status ${response.status}`);
+                const { status } = response;
+                throw Object.assign(new Error(`Voyage request failed with status ${status}`), { status });
             }
             await wait(FIRST_RETRY_DELAY_MS * 2 ** retry);
         }
