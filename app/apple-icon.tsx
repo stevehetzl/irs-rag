@@ -10,8 +10,8 @@ export default async function AppleIcon() {
     const svg = await readFile(join(process.cwd(), 'app/icon.svg'), 'base64');
     return new ImageResponse(
         (
-            // The mark's own blue behind it: iOS rounds the corners itself and shows transparent ones as black
-            <div style={{ display: 'flex', width: '100%', height: '100%', background: '#1a56c4' }}>
+            // The mark's own dark gray behind it: iOS rounds the corners itself and shows transparent ones as black
+            <div style={{ display: 'flex', width: '100%', height: '100%', background: '#1c1c1e' }}>
                 <img src={`data:image/svg+xml;base64,${svg}`} alt="" width={size.width} height={size.height} />
             </div>
         ),
