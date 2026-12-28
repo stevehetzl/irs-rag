@@ -18,8 +18,9 @@ const TITLE = 'Publication 999 (2025), A Made-up Publication';
 const section = (heading) => parse().sections.find(({ headings }) => headings.at(-1) === heading);
 
 test('the number, title and tax year come back with the sections', () => {
-    const { number, title, taxYear } = parse();
+    const { number, title, taxYear, revision } = parse();
     assert.deepEqual({ number, title, taxYear }, { number: '999', title: 'A Made-up Publication', taxYear: 2025 });
+    assert.equal(revision, undefined);
 });
 
 test('headings nest by their levels, without the page title', () => {
@@ -261,11 +262,30 @@ test('a page without the title of this publication is an error', () => {
     }
 });
 
-test('a title without a tax year is an error, whatever years the text names', () => {
+test('a title with a revision date gives that, and no tax year', () => {
     const body = '<h2>Filing</h2><p>For use in preparing 2025 Returns</p>';
-    for (const year of ['', ' (Rev. December 2024)', ' (12/2024)']) {
-        const heading = `Publication 999${year}, A Made-up Publication`;
-        assert.throws(() => parse(page(heading, body)), /No tax year found for Publication 999/, heading);
+    const publication = parse(page('Publication 999 (12/2025), A Made-up Publication', body));
+    assert.equal(publication.title, 'A Made-up Publication');
+    assert.equal(publication.revision, '12/2025');
+    assert.ok(!('taxYear' in publication));
+    // The page's own heading is still no part of a section's headings
+    assert.deepEqual(publication.sections.map(({ headings }) => headings), [['Filing']]);
+
+    const [passage] = chunkPublication(publication);
+    assert.equal(passage.id, 'p999-rev2025-12-0');
+    assert.equal(passage.revision, '12/2025');
+    assert.ok(!('taxYear' in passage));
+});
+
+test('a title with neither a tax year nor a revision date is an error, whatever years the text names', () => {
+    const body = '<h2>Filing</h2><p>For use in preparing 2025 Returns</p>';
+    for (const date of ['', ' (Rev. December 2024)', ' (13/2024)']) {
+        const heading = `Publication 999${date}, A Made-up Publication`;
+        assert.throws(
+            () => parse(page(heading, body)),
+            /No tax year or revision date found for Publication 999/,
+            heading
+        );
     }
 });
 

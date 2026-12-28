@@ -51,8 +51,13 @@ It needs these environment variables, except for a dry run:
 | `VOYAGE_API_KEY` | A Voyage API key, for the embeddings |
 | `DATABASE_URL` | The database's connection string, with the schema applied (above) |
 
-It prints each publication's title, tax year, and section and passage counts. One that fails keeps
-its old passages and doesn't stop the others, and the command then exits with an error.
+It prints each publication's title, tax year or revision date, and section and passage counts. One
+that fails keeps its old passages and doesn't stop the others, and the command then exits with an
+error.
+
+Most publications are headed with a tax year, as in `(2025)`. Some are headed with a revision date
+instead, as in `(12/2025)`. That is kept and shown as a revision date, never as a tax year, since the
+publication may be for returns of later years.
 
 A lookup table, such as the EIC Table, has a row for each range of amounts, too many for a search to
 pick the right ones reliably, and no row says what the largest amount is. So loading adds a note to

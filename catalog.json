@@ -1,6 +1,6 @@
 [
     { "number": "3", "title": "Armed Forces' Tax Guide", "url": "https://www.irs.gov/publications/p3" },
-    { "number": "17", "title": "Your Federal Income Tax (For Individuals)", "url": "https://www.irs.gov/publications/p17" },
+    { "number": "17", "title": "Your Federal Income Tax", "url": "https://www.irs.gov/publications/p17" },
     { "number": "54", "title": "Tax Guide for U.S. Citizens and Resident Aliens Abroad", "url": "https://www.irs.gov/publications/p54" },
     { "number": "463", "title": "Travel, Gift, and Car Expenses", "url": "https://www.irs.gov/publications/p463" },
     { "number": "501", "title": "Dependents, Standard Deduction, and Filing Information", "url": "https://www.irs.gov/publications/p501" },

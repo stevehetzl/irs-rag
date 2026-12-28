@@ -3,7 +3,7 @@
 import { Fragment, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { Answer } from '../lib/answer.ts';
 import { sendQuestion, type Outcome } from '../lib/ask-client.ts';
-import { irsUrl, numberCitations } from '../lib/citations.ts';
+import { dateLabel, irsUrl, numberCitations } from '../lib/citations.ts';
 
 const EXAMPLES = [
     'Who can I claim as a dependent?',
@@ -130,7 +130,8 @@ function AnswerView({ answer }: { answer: Extract<Answer, { kind: 'answer' }> })
             <section aria-labelledby="sources-heading">
                 <h2 id="sources-heading">Sources</h2>
                 <ol className="sources">
-                    {sources.map(({ id, number, publication, title, taxYear, headings, url, text }) => {
+                    {sources.map((source) => {
+                        const { id, number, publication, title, headings, url, text } = source;
                         const link = irsUrl(url);
                         return (
                             // Focusable, so that following a citation moves the focus here
@@ -138,7 +139,7 @@ function AnswerView({ answer }: { answer: Extract<Answer, { kind: 'answer' }> })
                                 <h3>
                                     Publication {publication}: {title}
                                 </h3>
-                                <p>Tax year {taxYear}</p>
+                                <p>{dateLabel(source)}</p>
                                 {headings.length > 0 && <p>Section: {headings.join(' › ')}</p>}
                                 {link && (
                                     <p>
