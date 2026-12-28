@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { chunkPublication } from '../lib/chunk.ts';
 import { parsePublication } from '../lib/parse-publication.ts';
 
 const PAGE = 'https://example.com/publications/p999';
@@ -168,6 +169,46 @@ test('navigation, scripts, styles, header, footer and contents are dropped', () 
         .sections.flatMap(({ headings, text }) => [...headings, text])
         .join('\n');
     assert.doesNotMatch(text, /Skip to|Site header|Site footer|Home|Pay|Table of Contents|dataLayer|track|hidden/);
+});
+
+/** A link as irs.gov writes them, in the contents and in the text. */
+const link = (text, attributes = '') => `<a class="text-overflow xmlbc-link" href="#id1" ${attributes}>${text}</a>`;
+
+/** A page laid out as on irs.gov: the contents in a column beside the publication. */
+const withContents = (book) =>
+    `<html><body><main><div class="row">
+        <div class="col-md-4"><ul>
+            <li>${link('Publication 999 - Introductory Material', 'data-toggle="collapse" role="button"')}
+                <ul class="collapse show" id="id1"><li>${link('Reminders')}</li></ul></li>
+            <li>${link('How To Get Tax Help', 'data-toggle="collapse" role="button"')}</li>
+        </ul></div>
+        <div class="col-md-8"><div class="book">
+            <div class="titlepage">
+                <h1>${TITLE}</h1>
+                <p class="pubdate">For use in preparing <em>2025</em> Returns</p>
+            </div>
+            ${book}
+        </div></div>
+    </div></main></body></html>`;
+
+test("a page's table of contents gives no section or passage", () => {
+    const publication = parse(withContents('<h2>Reminders</h2><p>File on time.</p>'));
+    assert.deepEqual(publication.sections, [{ headings: ['Reminders'], url: PAGE, text: 'File on time.' }]);
+    assert.deepEqual(
+        chunkPublication(publication).map(({ text }) => text),
+        ['File on time.']
+    );
+});
+
+test('text before the first heading is kept, as is a list of links in the text', () => {
+    const book = `<p>Reprint freely.</p><h2>Reminders</h2><ul><li>${link('Filing late.')}</li></ul>`;
+    assert.deepEqual(
+        parse(withContents(book)).sections.map(({ headings, text }) => ({ headings, text })),
+        [
+            { headings: [], text: 'Reprint freely.' },
+            { headings: ['Reminders'], text: '- Filing late.' }
+        ]
+    );
 });
 
 test('without a main element the body is read', () => {
