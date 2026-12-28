@@ -1,6 +1,6 @@
 import { load, type CheerioAPI } from 'cheerio';
 import type { AnyNode, Element } from 'domhandler';
-import type { Publication, Section } from './chunk.ts';
+import type { Publication, Section, Table } from './chunk.ts';
 
 /** Elements that are no part of a publication's text. */
 const DROPPED = [
@@ -31,8 +31,9 @@ const BLOCKS = new Set(
 );
 
 type Heading = { level: number; text: string; anchor?: string };
-/** A paragraph, list or table as text, or a heading. */
-type Block = string | Heading;
+/** A paragraph, list or table as text, with where its tables are in it. */
+type Text = { text: string; tables: Table[] };
+type Block = Text | Heading;
 
 /** Reads a publication's web page. `url` is the page's address, which sections link into. */
 export function parsePublication(html: string, number: string, url: string): Publication {
@@ -53,19 +54,21 @@ export function parsePublication(html: string, number: string, url: string): Pub
 
     const sections: Section[] = [];
     const open: Heading[] = [];
-    let paragraphs: string[] = [];
+    let paragraphs: Text[] = [];
     const endSection = () => {
         if (!paragraphs.length) return;
         const anchor = open.at(-1)?.anchor;
+        const { text, tables } = joinTexts(paragraphs, '\n\n');
         sections.push({
             headings: open.map((heading) => heading.text),
             url: anchor ? withAnchor(url, anchor) : url,
-            text: paragraphs.join('\n\n')
+            text,
+            ...(tables.length > 0 && { tables })
         });
         paragraphs = [];
     };
     for (const block of readBlocks($, (main.length ? main : $('body')).toArray())) {
-        if (typeof block === 'string') {
+        if (!('level' in block)) {
             paragraphs.push(block);
         } else if (titlePattern.exec(block.text)?.[2] !== title) {
             // Any heading but the page's own title, which is not part of a section's headings
@@ -92,12 +95,12 @@ function readBlocks($: CheerioAPI, nodes: AnyNode[]): Block[] {
 
     const endParagraph = () => {
         const text = collapse(inline);
-        if (text) blocks.push(text);
+        if (text) blocks.push({ text, tables: [] });
         inline = '';
     };
     const add = (block: Block) => {
         endParagraph();
-        if (typeof block !== 'string' || block) {
+        if (block.text) {
             blocks.push(block);
             anchor = undefined;
         }
@@ -155,37 +158,64 @@ function footnoteMarker($: CheerioAPI, sup: Element): string | undefined {
 
 /** All of an element's text on one line. */
 function flatten($: CheerioAPI, element: Element): string {
-    return collapse(readBlocks($, element.children).map(blockText).join(' '));
+    return collapse(readBlocks($, element.children).map((block) => block.text).join(' '));
 }
 
 /** One line per item, with what an item holds after its first line indented. */
-function listText($: CheerioAPI, list: Element): string {
+function listText($: CheerioAPI, list: Element): Text {
     let next = Number(list.attribs.start ?? 1);
-    return list.children
-        .flatMap((child) => {
-            if (!('attribs' in child)) return [];
-            const isItem = child.name === 'li';
-            const text = readBlocks($, isItem ? child.children : [child]).map(blockText).join('\n');
-            if (!text) return [];
-            const marker = !isItem ? '  ' : list.name === 'ol' ? `${next++}. ` : '- ';
-            return [marker + text.replaceAll('\n', '\n  ')];
-        })
-        .join('\n');
+    const items = list.children.flatMap((child) => {
+        if (!('attribs' in child)) return [];
+        const isItem = child.name === 'li';
+        // A heading in an item is a line like any other
+        const inside = readBlocks($, isItem ? child.children : [child]).map((block) =>
+            'level' in block ? { text: block.text, tables: [] } : block
+        );
+        const { text, tables } = joinTexts(inside, '\n');
+        if (!text) return [];
+        const marker = !isItem ? '  ' : list.name === 'ol' ? `${next++}. ` : '- ';
+        return [{ text: marker + text.replaceAll('\n', '\n  '), tables }];
+    });
+    return joinTexts(items, '\n');
 }
 
 /** The caption, then one line per row, with cells separated by " | ". */
-function tableText($: CheerioAPI, table: Element): string {
-    const caption = $(table).children('caption').toArray().map((element) => flatten($, element));
-    const rows = tableRows($, table).map((cells) => cells.join(' | ').trim());
-    return [...caption, ...rows].filter(Boolean).join('\n');
+function tableText($: CheerioAPI, table: Element): Text {
+    const captions = $(table).children('caption').toArray().map((element) => flatten($, element)).filter(Boolean);
+    const rows = tableRows($, table)
+        .map(({ cells, inHead }) => ({ line: cells.join(' | ').trim(), inHead }))
+        .filter(({ line }) => line);
+    const lines = [...captions, ...rows.map(({ line }) => line)];
+    // Only the header rows above all the others
+    const firstBodyRow = rows.findIndex(({ inHead }) => !inHead);
+    const headerLines = captions.length + (firstBodyRow === -1 ? rows.length : firstBodyRow);
+    return {
+        text: lines.join('\n'),
+        tables: headerLines ? [{ start: 0, lines: lines.length, headerLines }] : []
+    };
+}
+
+/** The texts one after another, with their tables where they end up. */
+function joinTexts(texts: Text[], separator: '\n' | '\n\n'): Text {
+    const tables: Table[] = [];
+    let line = 0;
+    for (const { text, tables: own } of texts) {
+        tables.push(...own.map((table) => ({ ...table, start: table.start + line })));
+        // The next text starts after this one's lines, and after the blank line if there is one
+        line += text.split('\n').length + separator.length - 1;
+    }
+    return { text: texts.map(({ text }) => text).join(separator), tables };
 }
 
 /** A cell that reaches down into this many more rows. */
 type Spanning = { text: string; rows: number };
 
+/** A row's cells, and whether it is in the table's thead. */
+type Row = { cells: string[]; inHead: boolean };
+
 /** Each row's cells by column. A cell that spans rows or columns is repeated in each one it covers. */
-function tableRows($: CheerioAPI, table: Element): string[][] {
-    const result: string[][] = [];
+function tableRows($: CheerioAPI, table: Element): Row[] {
+    const result: Row[] = [];
     // By column, the cells from the rows above that cover the next one too
     let spanning: Spanning[] = [];
     let group: Element['parent'] = null;
@@ -221,7 +251,9 @@ function tableRows($: CheerioAPI, table: Element): string[][] {
         }
         spanning = below;
         // A row with no text of its own adds nothing to the rows above
-        if (own.some(({ text }) => text)) result.push(alone ? [own[0].text] : cells);
+        if (own.some(({ text }) => text)) {
+            result.push({ cells: alone ? [own[0].text] : cells, inHead: $(row).parent().is('thead') });
+        }
     }
     return result;
 }
@@ -235,10 +267,6 @@ function cellSpan({ attribs }: Element): { rowspan: number; colspan: number } {
         rowspan: rowspan === 0 ? Infinity : rowspan > 0 ? rowspan : 1,
         colspan: colspan > 0 ? Math.min(colspan, 1000) : 1
     };
-}
-
-function blockText(block: Block): string {
-    return typeof block === 'string' ? block : block.text;
 }
 
 function collapse(text: string): string {

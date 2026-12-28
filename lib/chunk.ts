@@ -10,6 +10,18 @@ export type Section = {
     url: string;
     /** Paragraphs separated by a blank line. */
     text: string;
+    /** The tables in the text that have a caption or header rows. */
+    tables?: Table[];
+};
+
+/** Where a table is in a section's text, counted in lines. */
+export type Table = {
+    /** The line it starts on, from 0. */
+    start: number;
+    /** How many lines it has. */
+    lines: number;
+    /** How many of its first lines are its caption and header rows. */
+    headerLines: number;
 };
 
 export type Publication = {
@@ -37,8 +49,8 @@ export type Passage = {
 export function chunkPublication(publication: Publication): Passage[] {
     const { number, title, taxYear, sections } = publication;
     const passages: Passage[] = [];
-    for (const { headings, url, text } of sections) {
-        for (const passageText of splitText(text)) {
+    for (const { headings, url, text, tables } of sections) {
+        for (const passageText of splitText(text, tables)) {
             const position = passages.length;
             passages.push({
                 id: `p${number}-${taxYear}-${position}`,
@@ -56,21 +68,31 @@ export function chunkPublication(publication: Publication): Passage[] {
 }
 
 /** A part of a paragraph, and what goes before it when it follows other text in a passage. */
-type Piece = { text: string; separator: '\n\n' | '\n' | ' ' };
+type Piece = {
+    text: string;
+    separator: '\n\n' | '\n' | ' ';
+    /** A table's caption and header rows, to go first when this part of a later row starts a passage. */
+    header?: string;
+};
 
 /** Packs a section's paragraphs, in order, into texts no longer than the limit. */
-function splitText(text: string): string[] {
+function splitText(text: string, tables: Table[] = []): string[] {
     const texts: string[] = [];
     let current = '';
-    const paragraphs = text.split(/\n\s*\n/).map((paragraph) => paragraph.trim()).filter(Boolean);
-    for (const paragraph of paragraphs) {
-        for (const { text: piece, separator } of splitParagraph(paragraph)) {
+    let lineNumber = 0;
+    // The blank lines between paragraphs are kept as blocks of their own, so that lines can be counted
+    for (const block of text.split(/(\n\s*\n)/)) {
+        const paragraph = block.trim();
+        const firstLine = lineNumber + countLineBreaks(block.slice(0, block.length - block.trimStart().length));
+        lineNumber += countLineBreaks(block);
+        if (!paragraph) continue;
+        for (const { text: piece, separator, header } of splitParagraph(paragraph, firstLine, tables)) {
             const joined = current + separator + piece;
             if (current && joined.length <= MAX_PASSAGE_LENGTH) {
                 current = joined;
             } else {
                 if (current) texts.push(current);
-                current = piece;
+                current = header ? `${header}\n${piece}` : piece;
             }
         }
     }
@@ -78,32 +100,59 @@ function splitText(text: string): string[] {
     return texts;
 }
 
-/** The paragraph itself if it fits, else its lines (such as a table's rows), cutting any that don't fit. */
-function splitParagraph(paragraph: string): Piece[] {
+function countLineBreaks(text: string): number {
+    return text.split('\n').length - 1;
+}
+
+/**
+ * The paragraph itself if it fits, else its lines (such as a table's rows), cutting any that don't
+ * fit. A table's caption and header rows stay with its first row, and go with each part of the rows
+ * after it, unless they would take up over half of a passage.
+ */
+function splitParagraph(paragraph: string, firstLine: number, tables: Table[]): Piece[] {
     if (paragraph.length <= MAX_PASSAGE_LENGTH) return [{ text: paragraph, separator: '\n\n' }];
-    return paragraph.split('\n').flatMap((line, lineNumber) =>
-        splitLine(line).map((text, index): Piece => ({
+    const lines = paragraph.split('\n');
+    const pieces: Piece[] = [];
+    lines.forEach((line, index) => {
+        const lineNumber = firstLine + index;
+        // The table this line is a row of, below its caption and header rows
+        const table = tables.find(
+            ({ start, lines, headerLines }) => lineNumber >= start + headerLines && lineNumber < start + lines
+        );
+        const start = table ? table.start - firstLine : 0;
+        let header = table && lines.slice(start, start + table.headerLines).join('\n');
+        if (header && header.length > MAX_PASSAGE_LENGTH / 2) header = undefined;
+        const room = header ? MAX_PASSAGE_LENGTH - header.length - 1 : MAX_PASSAGE_LENGTH;
+        const parts = splitLine(line, room).map((text, part): Piece => ({
             text,
-            separator: index > 0 ? ' ' : lineNumber > 0 ? '\n' : '\n\n'
-        }))
-    );
+            separator: part > 0 ? ' ' : index > 0 ? '\n' : '\n\n',
+            header
+        }));
+        if (table && header && lineNumber === table.start + table.headerLines) {
+            // One piece with the first row, so that a passage does not end between them
+            const [{ separator }] = pieces.splice(-table.headerLines);
+            parts[0] = { text: `${header}\n${parts[0].text}`, separator };
+        }
+        pieces.push(...parts);
+    });
+    return pieces;
 }
 
 /** The line itself if it fits, else its sentences, with any that don't fit cut into words. */
-function splitLine(line: string): string[] {
-    if (line.length <= MAX_PASSAGE_LENGTH) return [line];
+function splitLine(line: string, limit: number): string[] {
+    if (line.length <= limit) return [line];
     return line
         .split(SENTENCE_BREAK)
         .flatMap((sentence) =>
-            sentence.length <= MAX_PASSAGE_LENGTH ? [sentence] : sentence.split(/\s+/).flatMap(splitWord)
+            sentence.length <= limit ? [sentence] : sentence.split(/\s+/).flatMap((word) => splitWord(word, limit))
         );
 }
 
 /** The word itself if it fits, else parts of it that do. */
-function splitWord(word: string): string[] {
+function splitWord(word: string, limit: number): string[] {
     const parts: string[] = [];
-    for (let start = 0; start < word.length; start += MAX_PASSAGE_LENGTH) {
-        parts.push(word.slice(start, start + MAX_PASSAGE_LENGTH));
+    for (let start = 0; start < word.length; start += limit) {
+        parts.push(word.slice(start, start + limit));
     }
     return parts;
 }

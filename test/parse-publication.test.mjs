@@ -135,6 +135,34 @@ test('a cell across the whole table is written once, and a span ends with its ro
     assert.equal(filing(table), 'Age | Amount\nAge | Limit\nSingle\n65 | $1');
 });
 
+/** Each of a section's tables as its lines, split into the header lines and the rest. */
+const tablesOf = ({ text, tables = [] }) =>
+    tables.map(({ start, lines, headerLines }) => {
+        const own = text.split('\n').slice(start, start + lines);
+        return { header: own.slice(0, headerLines), rows: own.slice(headerLines) };
+    });
+
+test("a table's caption and thead rows are marked, wherever the table is", () => {
+    const table = (name) =>
+        `<table><caption>${name}</caption><thead><tr><th>Age</th><th>Amount</th></tr></thead>` +
+        '<tbody><tr><td>65</td><td>$1</td></tr></tbody></table>';
+    const body =
+        `<h2>Filing</h2><p>Intro.</p>${table('One')}` +
+        `<ul><li>First<br>item.</li><li><p>Second:</p>${table('Two')}</li></ul>`;
+    assert.deepEqual(tablesOf(parse(page(TITLE, body)).sections[0]), [
+        { header: ['One', 'Age | Amount'], rows: ['65 | $1'] },
+        { header: ['  Two', '  Age | Amount'], rows: ['  65 | $1'] }
+    ]);
+});
+
+test('without a thead only the caption is marked, and without either nothing is', () => {
+    const rows = '<tr><th>Age</th></tr><tr><td>65</td></tr>';
+    const [captioned] = parse(page(TITLE, `<h2>Filing</h2><table><caption>Ages</caption>${rows}</table>`)).sections;
+    assert.deepEqual(tablesOf(captioned), [{ header: ['Ages'], rows: ['Age', '65'] }]);
+    const [bare] = parse(page(TITLE, `<h2>Filing</h2><table>${rows}</table>`)).sections;
+    assert.equal(bare.tables, undefined);
+});
+
 test('navigation, scripts, styles, header, footer and contents are dropped', () => {
     const text = parse()
         .sections.flatMap(({ headings, text }) => [...headings, text])
