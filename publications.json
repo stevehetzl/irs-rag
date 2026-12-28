@@ -1,7 +1,11 @@
 [
-    { "number": "17", "url": "https://www.irs.gov/publications/p17" },
-    { "number": "501", "url": "https://www.irs.gov/publications/p501" },
-    { "number": "502", "url": "https://www.irs.gov/publications/p502" },
-    { "number": "503", "url": "https://www.irs.gov/publications/p503" },
-    { "number": "596", "url": "https://www.irs.gov/publications/p596" }
+    { "number": "17", "title": "Your Federal Income Tax", "url": "https://www.irs.gov/publications/p17" },
+    {
+        "number": "501",
+        "title": "Dependents, Standard Deduction, and Filing Information",
+        "url": "https://www.irs.gov/publications/p501"
+    },
+    { "number": "502", "title": "Medical and Dental Expenses", "url": "https://www.irs.gov/publications/p502" },
+    { "number": "503", "title": "Child and Dependent Care Expenses", "url": "https://www.irs.gov/publications/p503" },
+    { "number": "596", "title": "Earned Income Credit (EIC)", "url": "https://www.irs.gov/publications/p596" }
 ]
