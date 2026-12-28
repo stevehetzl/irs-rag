@@ -19,3 +19,13 @@ CREATE TABLE IF NOT EXISTS passages (
 
 -- No vector index on purpose: exact search is fast enough for a few thousand passages, and it
 -- finds the true nearest ones.
+
+-- How many questions were taken in each window that the limits in lib/limits.ts count. A bucket is
+-- 'site', or an HMAC of a visitor's IP address, never the address itself. Questions aren't stored.
+CREATE TABLE IF NOT EXISTS question_counts (
+    bucket text NOT NULL,
+    -- When the window ends, which also says which window it is
+    expires_at timestamptz NOT NULL,
+    questions integer NOT NULL,
+    PRIMARY KEY (bucket, expires_at)
+);

@@ -11,7 +11,7 @@ export const MAX_BATCH_TEXTS = 1000;
  * fewer of those than characters, so this stays well inside that limit without a tokenizer.
  */
 export const MAX_BATCH_CHARACTERS = 120_000;
-/** How many times a request that got a 429 or 5xx is sent again. */
+/** How many times a request that got a 429 or 5xx is sent again, unless another number is given. */
 export const MAX_RETRIES = 3;
 const FIRST_RETRY_DELAY_MS = 1000;
 
@@ -26,7 +26,8 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 export function createVoyageEmbedder(
     apiKey: string,
     fetch: typeof globalThis.fetch,
-    wait: (ms: number) => Promise<unknown> = sleep
+    wait: (ms: number) => Promise<unknown> = sleep,
+    maxRetries: number = MAX_RETRIES
 ): Embedder {
     async function send(texts: string[], inputType: InputType): Promise<Response> {
         const init = {
@@ -50,8 +51,9 @@ export function createVoyageEmbedder(
             }
             if (response.ok) return response;
             const retryable = response.status === 429 || response.status >= 500;
-            if (!retryable || retry === MAX_RETRIES) {
-                throw new Error(`Voyage request failed with status ${response.status}`);
+            if (!retryable || retry === maxRetries) {
+                const { status } = response;
+                throw Object.assign(new Error(`Voyage request failed with status ${status}`), { status });
             }
             await wait(FIRST_RETRY_DELAY_MS * 2 ** retry);
         }

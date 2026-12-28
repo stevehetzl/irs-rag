@@ -47,6 +47,32 @@ It needs these environment variables, except for a dry run:
 It prints each publication's title, tax year, and section and passage counts. One that fails keeps
 its old passages and doesn't stop the others, and the command then exits with an error.
 
+## Asking a question
+
+`POST /api/ask` answers one question from the stored passages, with citations:
+
+```sh
+curl http://localhost:3000/api/ask --json '{"question": "Who has to file a return?"}'
+```
+
+The reply is `{"kind": "answer", "parts": [...], "sources": [...]}`, or `{"kind": "no-answer"}` when
+the passages don't answer it. A refused or failed question gets `{"error": "..."}`, with status 400
+(not 3 to 500 characters), 413 (body too large), 429 (a limit was reached) or 503 (something failed).
+
+Each question costs money, so there are limits, set in `lib/limits.ts`: 10 an hour for each visitor
+and 50 a day (UTC) for the whole site. They are counted in the database, where a visitor is only an
+HMAC of the IP address. Questions aren't stored or logged.
+
+The route needs these environment variables, and the schema applied (`npm run db:setup`). The build
+needs none of them.
+
+| Variable | What it is |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | An Anthropic API key, for writing the answers |
+| `VOYAGE_API_KEY` | A Voyage API key, for embedding the question |
+| `DATABASE_URL` | The database's connection string |
+| `RATE_LIMIT_SECRET` | A long random string, the key for the HMAC of visitors' IP addresses |
+
 The name and description on the home page are in `site.json`. CI (`.github/workflows/ci.yml`)
 runs lint, the tests and the build on every pull request, with the Node version in `.nvmrc`.
 How changes are made here: `AGENTS.md`.
