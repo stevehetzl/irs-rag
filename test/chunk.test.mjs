@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_PASSAGE_LENGTH, chunkPublication } from '../lib/chunk.ts';
+import { MAX_FOOTNOTES_LENGTH, MAX_PASSAGE_LENGTH, chunkPublication } from '../lib/chunk.ts';
 
 const section = (text, heading = 'Filing') => ({
     headings: ['Made-up chapter', heading],
@@ -154,6 +154,113 @@ test('a header over half the limit is not repeated', () => {
     const parts = texts(tableSection(1, [header, ...ROWS]));
     assert.ok(parts.every((part) => part.length <= MAX_PASSAGE_LENGTH));
     assert.deepEqual(parts.flatMap((part) => part.split('\n')), [header, ...ROWS]);
+});
+
+const MARKED_ROWS = ROWS.map((row, i) => (i === 3 ? `${row} [2]` : i === 70 ? `${row} [3, 4]` : row));
+const NOTES = [1, 2, 3, 4].map((n) => `[${n}] Made-up exception number ${n}.`);
+
+/** The passages that hold the line. */
+const holding = (parts, line) => parts.filter((part) => part.split('\n').includes(line));
+
+/** Checks that each marked row is in a passage with its footnotes and no others, once each. */
+function assertFootnotesWithRows(parts) {
+    assert.ok(parts.every((part) => part.length <= MAX_PASSAGE_LENGTH));
+    for (const [row, own] of [[MARKED_ROWS[3], [NOTES[1]]], [MARKED_ROWS[70], [NOTES[2], NOTES[3]]]]) {
+        const [part, ...others] = holding(parts, row);
+        assert.equal(others.length, 0);
+        assert.deepEqual(part.split('\n').filter((line) => NOTES.includes(line)), own);
+    }
+}
+
+test("a passage of a split table also holds the footnotes, among its rows, that the passage's rows refer to", () => {
+    const parts = texts(tableSection(2, [...HEADER, ...MARKED_ROWS, ...NOTES]));
+    assert.ok(parts.length > 2);
+    assertFootnotesWithRows(parts);
+    assert.ok(parts.every((part) => part.startsWith(`${HEADER.join('\n')}\n`)));
+    // No line is lost
+    assert.ok([...MARKED_ROWS, ...NOTES].every((line) => holding(parts, line).length > 0));
+});
+
+test('footnotes in the paragraphs after a table go with its rows too', () => {
+    const input = tableSection(2, [...HEADER, ...MARKED_ROWS]);
+    const parts = texts({ ...input, text: `${input.text}\n\n${NOTES.join('\n\n')}\n\nThe text goes on.` });
+    assertFootnotesWithRows(parts);
+    assert.ok(parts.at(-1).endsWith('The text goes on.'));
+});
+
+test('a table that fits in a passage, but not with the text before it, takes its footnote along', () => {
+    const intro = sentence(1500);
+    const input = tableSection(2, [...HEADER, ...MARKED_ROWS.slice(0, 10)], intro);
+    const note = `[2] ${sentence(400, 'note')}`;
+    const parts = texts({ ...input, text: `${input.text}\n\n${note}` });
+    assert.ok(parts.every((part) => part.length <= MAX_PASSAGE_LENGTH));
+    assert.equal(holding(parts, MARKED_ROWS[3]).length, 1);
+    assert.ok(holding(parts, MARKED_ROWS[3])[0].includes(note));
+});
+
+test("a footnote after other text following a table is not taken for the table's", () => {
+    const input = tableSection(2, [...HEADER, ...MARKED_ROWS]);
+    const parts = texts({ ...input, text: `${input.text}\n\nAnother subject.\n\n${NOTES[1]}` });
+    assert.equal(holding(parts, NOTES[1]).length, 1);
+    assert.ok(!holding(parts, MARKED_ROWS[3])[0].includes(NOTES[1]));
+});
+
+test('one line that holds several footnotes goes with a row that refers to any of them', () => {
+    const notes = '[1] A made-up first note. [2] A made-up second note.';
+    const parts = texts(tableSection(2, [...HEADER, ...MARKED_ROWS, notes]));
+    assert.ok(holding(parts, MARKED_ROWS[3])[0].endsWith(`\n${notes}`));
+});
+
+test('a footnote that the header refers to goes with every passage of the table', () => {
+    const header = [HEADER[0], `${HEADER[1]} [1]`];
+    const parts = texts(tableSection(2, [...header, ...ROWS, NOTES[0]]));
+    assert.ok(parts.length > 2);
+    assert.ok(parts.every((part) => part.length <= MAX_PASSAGE_LENGTH));
+    assert.ok(parts.every((part) => holding([part], NOTES[0]).length === 1));
+});
+
+test('a footnote too long to repeat stays only where it is, and shorter ones are still repeated', () => {
+    const long = `[2] ${sentence(MAX_FOOTNOTES_LENGTH, 'note')}`;
+    const rows = ROWS.map((row, i) => (i === 3 ? `${row} [2, 3]` : row));
+    const parts = texts(tableSection(2, [...HEADER, ...rows, long, NOTES[2]]));
+    assert.ok(parts.every((part) => part.length <= MAX_PASSAGE_LENGTH));
+    assert.equal(holding(parts, long).length, 1);
+    assert.ok(!holding(parts, rows[3])[0].includes(long));
+    assert.ok(holding(parts, rows[3])[0].includes(NOTES[2]));
+});
+
+test('rows that refer to different long footnotes are split so that the footnotes keep to their limit', () => {
+    const notes = [1, 2, 3, 4, 5].map((n) => `[${n}] ${sentence(390, `note${n}`)}`);
+    const rows = Array.from({ length: 60 }, (_, i) => `Made-up status ${i} [${(i % 5) + 1}] | Under 65 | $1`);
+    const parts = texts(tableSection(2, [...HEADER, ...rows, ...notes]));
+    assert.ok(parts.every((part) => part.length <= MAX_PASSAGE_LENGTH));
+    rows.forEach((row, i) => {
+        const [part] = holding(parts, row);
+        assert.equal(holding([part], notes[i % 5]).length, 1);
+    });
+    // The footnotes themselves follow the last row, so only the passages of rows before it count
+    const earlier = parts.filter((part) => !part.includes(rows.at(-1)) && rows.some((row) => holding([part], row).length));
+    assert.ok(earlier.length > 2);
+    for (const part of earlier) {
+        const held = notes.filter((note) => holding([part], note).length);
+        assert.ok(held.join('\n').length < MAX_FOOTNOTES_LENGTH);
+    }
+});
+
+test('a long row is cut to leave room for its header and footnote, which go with each part', () => {
+    const note = `[2] ${sentence(700, 'note')}`;
+    const parts = texts(tableSection(2, [...HEADER, `${sentence(2500, 'form')} [2]`, note]));
+    assert.ok(parts.every((part) => part.length <= MAX_PASSAGE_LENGTH));
+    assert.ok(parts.every((part) => part.startsWith(`${HEADER.join('\n')}\n`) && part.includes(note)));
+});
+
+test('a marker in a lookup note that is repeated by itself leaves the note whole', () => {
+    const note = `(Made-up note [2].) ${sentence(1200, 'note')}`;
+    const lines = [note, ...ROWS.slice(0, 40), `[2] ${sentence(900, 'why')}`];
+    const tables = [{ start: 0, lines: lines.length, headerLines: 1, noteLines: 1 }];
+    const parts = texts({ ...section(lines.join('\n')), tables });
+    assert.ok(parts.every((part) => part.length <= MAX_PASSAGE_LENGTH));
+    assert.ok(parts.every((part) => part.startsWith(`${note}\n`)));
 });
 
 test('sections with no text are skipped', () => {

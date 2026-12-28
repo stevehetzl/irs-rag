@@ -59,6 +59,10 @@ pick the right ones reliably, and no row says what the largest amount is. So loa
 each passage of such a table (`lib/lookup-table.ts`): the range its rows cover, its columns and the
 largest amount in each. The command prints these notes, to be checked against irs.gov.
 
+A table split over passages keeps its footnotes with the rows that refer to them: a passage whose
+rows are marked `[2]` also ends with footnote 2 (`lib/footnotes.ts`), up to 1,000 characters of
+footnotes.
+
 ## Asking a question
 
 The home page takes a question and shows the answer, with numbered citations and their sources. It

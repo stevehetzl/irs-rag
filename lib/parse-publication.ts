@@ -1,6 +1,7 @@
 import { load, type CheerioAPI } from 'cheerio';
 import type { AnyNode, Element } from 'domhandler';
 import type { Publication } from './chunk.ts';
+import { hasMarker } from './footnotes.ts';
 import { addLookupNotes, readLookup, type ParsedSection, type ParsedTable } from './lookup-table.ts';
 
 /** Elements that are no part of a publication's text. */
@@ -203,10 +204,12 @@ function tableText($: CheerioAPI, table: Element): Text {
     const firstBodyRow = rows.findIndex(({ inHead }) => !inHead);
     const headerLines = captions.length + (firstBodyRow === -1 ? rows.length : firstBodyRow);
     const lookup = readLookup(rows.map(({ cells }) => cells));
+    const text = lines.join('\n');
+    // A table with footnote markers is listed too, so that its footnotes can be kept with its rows
+    const listed = headerLines || lookup || hasMarker(text);
     return {
-        text: lines.join('\n'),
-        tables:
-            headerLines || lookup ? [{ start: 0, lines: lines.length, headerLines, ...(lookup && { lookup }) }] : []
+        text,
+        tables: listed ? [{ start: 0, lines: lines.length, headerLines, ...(lookup && { lookup }) }] : []
     };
 }
 

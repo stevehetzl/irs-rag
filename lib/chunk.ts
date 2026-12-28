@@ -1,7 +1,12 @@
+import { readFootnote, readFootnotes, referredFootnotes, withFootnotes, type Footnote } from './footnotes.ts';
+
 /** The longest a passage's text may be, in characters. */
 export const MAX_PASSAGE_LENGTH = 2000;
 
-/** The least room that a table's note, repeated by itself, must leave in a passage for the rows. */
+/** The most characters of footnotes that a table's row takes with it, or that rows are packed with. */
+export const MAX_FOOTNOTES_LENGTH = MAX_PASSAGE_LENGTH / 2;
+
+/** The least room that what is repeated with a table's rows must leave in a passage for them. */
 const MIN_ROW_ROOM = 500;
 
 // Whitespace after closing punctuation, unless a lowercase letter follows (as in "e.g. the")
@@ -13,7 +18,7 @@ export type Section = {
     url: string;
     /** Paragraphs separated by a blank line. */
     text: string;
-    /** The tables in the text that have a caption, header rows or a note. */
+    /** The tables in the text that have a caption, header rows, a note or footnote markers. */
     tables?: Table[];
 };
 
@@ -80,12 +85,23 @@ type Piece = {
     separator: '\n\n' | '\n' | ' ';
     /** A table's caption and header rows, to go first when this part of a later row starts a passage. */
     header?: string;
+    /** The footnotes that a passage holding this part must hold too. */
+    footnotes: string[];
 };
 
-/** Packs a section's paragraphs, in order, into texts no longer than the limit. */
+type NotedTable = Table & { footnotes: Footnote[] };
+
+/**
+ * Packs a section's paragraphs, in order, into texts no longer than the limit. A text whose table
+ * rows refer to footnotes that it does not hold ends with them.
+ */
 function splitText(text: string, tables: Table[] = []): string[] {
+    const lines = text.split('\n');
+    const noted = tables.map((table): NotedTable => ({ ...table, footnotes: readFootnotes(lines, table) }));
     const texts: string[] = [];
     let current = '';
+    // Those that the rows in `current` refer to
+    let footnotes: string[] = [];
     let lineNumber = 0;
     // The blank lines between paragraphs are kept as blocks of their own, so that lines can be counted
     for (const block of text.split(/(\n\s*\n)/)) {
@@ -93,17 +109,21 @@ function splitText(text: string, tables: Table[] = []): string[] {
         const firstLine = lineNumber + countLineBreaks(block.slice(0, block.length - block.trimStart().length));
         lineNumber += countLineBreaks(block);
         if (!paragraph) continue;
-        for (const { text: piece, separator, header } of splitParagraph(paragraph, firstLine, tables)) {
-            const joined = current + separator + piece;
-            if (current && joined.length <= MAX_PASSAGE_LENGTH) {
+        for (const piece of splitParagraph(paragraph, firstLine, noted)) {
+            const joined = current + piece.separator + piece.text;
+            const needed = [...new Set([...footnotes, ...piece.footnotes])];
+            const length = withFootnotes(joined, needed).length;
+            if (current && length <= MAX_PASSAGE_LENGTH && length - joined.length <= MAX_FOOTNOTES_LENGTH) {
                 current = joined;
+                footnotes = needed;
             } else {
-                if (current) texts.push(current);
-                current = header ? `${header}\n${piece}` : piece;
+                if (current) texts.push(withFootnotes(current, footnotes));
+                current = piece.header ? `${piece.header}\n${piece.text}` : piece.text;
+                footnotes = piece.footnotes;
             }
         }
     }
-    if (current) texts.push(current);
+    if (current) texts.push(withFootnotes(current, footnotes));
     return texts;
 }
 
@@ -112,31 +132,54 @@ function countLineBreaks(text: string): number {
 }
 
 /**
- * The paragraph itself if it fits, else its lines (such as a table's rows), cutting any that don't
- * fit. A table's caption and header rows stay with its first row, and go with each part of the rows
- * after it, unless they would take up over half of a passage. Then only its note does, if it has one.
+ * The paragraph itself if it fits with the footnotes that it refers to, else its lines (such as a
+ * table's rows), cutting any that don't fit. A table's caption and header rows stay with its first
+ * row, and go with each part of the rows after it, unless they would take up over half of a passage.
+ * Then only its note does, if it has one. The footnotes that a row or its header refers to go with
+ * each part of the row, as far as MAX_FOOTNOTES_LENGTH and the room for the row allow.
  */
-function splitParagraph(paragraph: string, firstLine: number, tables: Table[]): Piece[] {
-    if (paragraph.length <= MAX_PASSAGE_LENGTH) return [{ text: paragraph, separator: '\n\n' }];
+function splitParagraph(paragraph: string, firstLine: number, tables: NotedTable[]): Piece[] {
     const lines = paragraph.split('\n');
+    const tableOf = (index: number) =>
+        tables.find(({ start, lines }) => firstLine + index >= start && firstLine + index < start + lines);
+    const all = lines.flatMap((line, index) =>
+        readFootnote(line) ? [] : referredFootnotes(line, tableOf(index)?.footnotes ?? [], MAX_FOOTNOTES_LENGTH)
+    );
+    const whole = [...new Set(all)];
+    if (withFootnotes(paragraph, whole).length <= MAX_PASSAGE_LENGTH) {
+        return [{ text: paragraph, separator: '\n\n', footnotes: whole }];
+    }
+
     const pieces: Piece[] = [];
     lines.forEach((line, index) => {
         const lineNumber = firstLine + index;
-        const found = tables.find(({ start, lines }) => lineNumber >= start && lineNumber < start + lines);
+        const found = tableOf(index);
         const repeated = found && repeatedLines(lines.slice(found.start - firstLine), found);
-        // The table, if this line is below the lines of it that are repeated
-        const table = found && repeated && lineNumber >= found.start + repeated.count ? found : undefined;
-        const header = table && repeated?.text;
-        const room = header ? MAX_PASSAGE_LENGTH - header.length - 1 : MAX_PASSAGE_LENGTH;
+        // Whether this is one of the repeated lines themselves, or a line below them
+        const isRepeated = found && repeated && lineNumber < found.start + repeated.count;
+        const header = isRepeated ? undefined : repeated?.text;
+        const headerLength = header ? header.length + 1 : 0;
+        // A footnote's own marker refers to nothing
+        const referring = [header, readFootnote(line) ? undefined : line].filter(Boolean).join('\n');
+        // A repeated line's footnotes are those of the rows that it goes with
+        const footnotes = isRepeated
+            ? []
+            : referredFootnotes(
+                  referring,
+                  found?.footnotes ?? [],
+                  Math.min(MAX_FOOTNOTES_LENGTH, MAX_PASSAGE_LENGTH - MIN_ROW_ROOM - headerLength)
+              );
+        const room = footnotes.reduce((left, { length }) => left - length - 1, MAX_PASSAGE_LENGTH - headerLength);
         const parts = splitLine(line, room).map((text, part): Piece => ({
             text,
             separator: part > 0 ? ' ' : index > 0 ? '\n' : '\n\n',
-            header
+            header,
+            footnotes
         }));
-        if (table && repeated && lineNumber === table.start + repeated.count) {
+        if (header && found && repeated && lineNumber === found.start + repeated.count) {
             // One piece with the line after them, so that a passage does not end between them
             const [{ separator }] = pieces.splice(-repeated.count);
-            parts[0] = { text: `${header}\n${parts[0].text}`, separator };
+            parts[0] = { text: `${header}\n${parts[0].text}`, separator, footnotes };
         }
         pieces.push(...parts);
     });
