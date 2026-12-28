@@ -25,6 +25,7 @@ Decided by the owner:
   well-reasoned answers matter more than the lowest cost.
 - Only the owner can sign in, with GitHub (OAuth, no scope), checked by the account's numeric id.
   The owner's questions skip the limits. There are no accounts for visitors.
+- Only the signed-in owner can load or remove a publication. Visitors only ask questions.
 
 An issue that needs a choice not listed here names it; don't choose one on the side. Record each
 choice here.
@@ -42,6 +43,8 @@ Layout:
 - `scripts/`: commands run by hand, such as `db-setup.mjs`.
 - `test/`: `node --test` tests, `*.test.mjs`.
 - `site.json`: the name and description the home page shows.
+- `catalog.json`: the publications the owner can load from the app. `publications.json`: the set
+  `npm run ingest` loads.
 
 ## Commands
 
