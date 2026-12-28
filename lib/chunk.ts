@@ -10,7 +10,7 @@ export type Section = {
     url: string;
     /** Paragraphs separated by a blank line. */
     text: string;
-    /** The tables in the text that have a caption or header rows. */
+    /** The tables in the text that have a caption, header rows or a note. */
     tables?: Table[];
 };
 
@@ -22,6 +22,8 @@ export type Table = {
     lines: number;
     /** How many of its first lines are its caption and header rows. */
     headerLines: number;
+    /** How many of those are a note that must go with every row, even if the rest of them can't. */
+    noteLines?: number;
 };
 
 export type Publication = {
@@ -30,6 +32,8 @@ export type Publication = {
     title: string;
     taxYear: number;
     sections: Section[];
+    /** The notes added to its lookup tables (lib/lookup-table.ts). */
+    lookupNotes?: string[];
 };
 
 export type Passage = {
@@ -107,7 +111,7 @@ function countLineBreaks(text: string): number {
 /**
  * The paragraph itself if it fits, else its lines (such as a table's rows), cutting any that don't
  * fit. A table's caption and header rows stay with its first row, and go with each part of the rows
- * after it, unless they would take up over half of a passage.
+ * after it, unless they would take up over half of a passage. Then only its note does, if it has one.
  */
 function splitParagraph(paragraph: string, firstLine: number, tables: Table[]): Piece[] {
     if (paragraph.length <= MAX_PASSAGE_LENGTH) return [{ text: paragraph, separator: '\n\n' }];
@@ -115,22 +119,27 @@ function splitParagraph(paragraph: string, firstLine: number, tables: Table[]): 
     const pieces: Piece[] = [];
     lines.forEach((line, index) => {
         const lineNumber = firstLine + index;
-        // The table this line is a row of, below its caption and header rows
-        const table = tables.find(
-            ({ start, lines, headerLines }) => lineNumber >= start + headerLines && lineNumber < start + lines
-        );
-        const start = table ? table.start - firstLine : 0;
-        let header = table && lines.slice(start, start + table.headerLines).join('\n');
-        if (header && header.length > MAX_PASSAGE_LENGTH / 2) header = undefined;
+        const found = tables.find(({ start, lines }) => lineNumber >= start && lineNumber < start + lines);
+        const start = found ? found.start - firstLine : 0;
+        /** The table's first `count` lines, if they are short enough to repeat. */
+        const repeatable = (count = 0) => {
+            const text = lines.slice(start, start + count).join('\n');
+            return text && text.length <= MAX_PASSAGE_LENGTH / 2 ? text : undefined;
+        };
+        // How many lines to repeat: the caption and header rows if they are short enough, else the note
+        const count = found && [found.headerLines, found.noteLines].find((size) => repeatable(size));
+        // The table, if this line is below the lines of it that are repeated
+        const table = found && count && lineNumber >= found.start + count ? found : undefined;
+        const header = table && repeatable(count);
         const room = header ? MAX_PASSAGE_LENGTH - header.length - 1 : MAX_PASSAGE_LENGTH;
         const parts = splitLine(line, room).map((text, part): Piece => ({
             text,
             separator: part > 0 ? ' ' : index > 0 ? '\n' : '\n\n',
             header
         }));
-        if (table && header && lineNumber === table.start + table.headerLines) {
-            // One piece with the first row, so that a passage does not end between them
-            const [{ separator }] = pieces.splice(-table.headerLines);
+        if (table && header && count && lineNumber === table.start + count) {
+            // One piece with the line after them, so that a passage does not end between them
+            const [{ separator }] = pieces.splice(-count);
             parts[0] = { text: `${header}\n${parts[0].text}`, separator };
         }
         pieces.push(...parts);
