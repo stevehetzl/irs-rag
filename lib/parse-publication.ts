@@ -197,7 +197,6 @@ function listText($: CheerioAPI, list: Element): Text {
 function tableText($: CheerioAPI, table: Element): Text {
     const captions = $(table).children('caption').toArray().map((element) => flatten($, element)).filter(Boolean);
     const rows = tableRows($, table)
-        .map(({ cells, inHead }) => ({ cells, line: cells.join(' | ').trim(), inHead }))
         .filter(({ line }) => line);
     const lines = [...captions, ...rows.map(({ line }) => line)];
     // Only the header rows above all the others
@@ -225,13 +224,19 @@ function joinTexts(texts: Text[], separator: '\n' | '\n\n'): Text {
     return { text: texts.map(({ text }) => text).join(separator), tables };
 }
 
+/** A cell of a table. Each column that it covers holds this same object. */
+type Cell = { text: string };
+
 /** A cell that reaches down into this many more rows. */
-type Spanning = { text: string; rows: number };
+type Spanning = { cell: Cell; rows: number };
 
-/** A row's cells, and whether it is in the table's thead. */
-type Row = { cells: string[]; inHead: boolean };
+/** A row's cells by column, the line it is written as, and whether it is in the table's thead. */
+type Row = { cells: string[]; line: string; inHead: boolean };
 
-/** Each row's cells by column. A cell that spans rows or columns is repeated in each one it covers. */
+/**
+ * Each row's cells by column, where a cell that spans rows or columns is repeated in each one it
+ * covers. So does the row's line, except in the thead (headerLine).
+ */
 function tableRows($: CheerioAPI, table: Element): Row[] {
     const result: Row[] = [];
     // By column, the cells from the rows above that cover the next one too
@@ -247,11 +252,11 @@ function tableRows($: CheerioAPI, table: Element): Row[] {
         if (row.parent !== group) spanning = [];
         group = row.parent;
 
-        const cells: string[] = [];
+        const cells: Cell[] = [];
         const below: Spanning[] = [];
-        spanning.forEach(({ text, rows }, column) => {
-            cells[column] = text;
-            if (rows > 1) below[column] = { text, rows: rows - 1 };
+        spanning.forEach(({ cell, rows }, column) => {
+            cells[column] = cell;
+            if (rows > 1) below[column] = { cell, rows: rows - 1 };
         });
         const own = $(row)
             .children('th, td')
@@ -262,18 +267,41 @@ function tableRows($: CheerioAPI, table: Element): Row[] {
         let column = 0;
         for (const { text, rowspan, colspan } of own) {
             while (cells[column] !== undefined) column++;
+            const cell = { text };
             for (let covered = 0; covered < colspan; covered++, column++) {
-                cells[column] = text;
-                if (rowspan > 1) below[column] = { text, rows: rowspan - 1 };
+                cells[column] = cell;
+                if (rowspan > 1) below[column] = { cell, rows: rowspan - 1 };
             }
         }
         spanning = below;
         // A row with no text of its own adds nothing to the rows above
         if (own.some(({ text }) => text)) {
-            result.push({ cells: alone ? [own[0].text] : cells, inHead: $(row).parent().is('thead') });
+            // `map` keeps the gaps a row can have
+            const texts = alone ? [own[0].text] : cells.map((cell) => cell.text);
+            const inHead = $(row).parent().is('thead');
+            const line = inHead && !alone ? headerLine(cells) : texts.join(' | ').trim();
+            result.push({ cells: texts, line, inHead });
         }
     }
     return result;
+}
+
+/**
+ * A header row's line, with a heading that spans columns named once, followed by which columns those
+ * are. Written in each of them, long headings would leave no room to repeat the header with the rows.
+ */
+function headerLine(cells: Cell[]): string {
+    // Unlike `map`, `Array.from` also visits the gaps a row can have
+    return Array.from(cells, (cell, column) => {
+        // An empty cell stays in every column it covers, so that the cells after it keep their places
+        if (!cell?.text) return '';
+        if (cells[column - 1] === cell) return undefined;
+        const last = cells.lastIndexOf(cell);
+        return last > column ? `${cell.text} (columns ${column + 1}–${last + 1})` : cell.text;
+    })
+        .filter((part) => part !== undefined)
+        .join(' | ')
+        .trim();
 }
 
 /** How many rows and columns a cell covers, within the limits browsers put on them. */

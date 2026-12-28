@@ -134,8 +134,8 @@ function countLineBreaks(text: string): number {
 /**
  * The paragraph itself if it fits with the footnotes that it refers to, else its lines (such as a
  * table's rows), cutting any that don't fit. A table's caption and header rows stay with its first
- * row, and go with each part of the rows after it, unless they would take up over half of a passage.
- * Then only its note does, if it has one. The footnotes that a row or its header refers to go with
+ * row, and go with each part of the rows after it, unless they are too long (repeatedLines). Then
+ * only its note does, if it has one. The footnotes that a row or its header refers to go with
  * each part of the row, as far as MAX_FOOTNOTES_LENGTH and the room for the row allow.
  */
 function splitParagraph(paragraph: string, firstLine: number, tables: NotedTable[]): Piece[] {
@@ -187,16 +187,19 @@ function splitParagraph(paragraph: string, firstLine: number, tables: NotedTable
 }
 
 /**
- * The first lines of a table that go with its later rows: its caption and header rows if they take
- * up no more than half of a passage, else its note if it has one. `lines` start with the table's
- * first. A note too long to leave room for the rows is an error, rather than left out unnoticed.
+ * The first lines of a table that go with its later rows: its note, caption and header rows if,
+ * apart from the note, they take up no more than half of a passage, and with it they leave room for
+ * the rows. Else its note, if it has one. `lines` start with the table's first. A note too long to
+ * leave room for the rows is an error, rather than left out unnoticed.
  */
 function repeatedLines(lines: string[], { headerLines, noteLines }: Table): { count: number; text: string } | undefined {
     const header = lines.slice(0, headerLines).join('\n');
-    if (header && header.length <= MAX_PASSAGE_LENGTH / 2) return { count: headerLines, text: header };
-    if (!noteLines) return undefined;
-    const note = lines.slice(0, noteLines).join('\n');
+    const note = lines.slice(0, noteLines ?? 0).join('\n');
     const limit = MAX_PASSAGE_LENGTH - MIN_ROW_ROOM;
+    if (header && header.length - note.length <= MAX_PASSAGE_LENGTH / 2 && header.length <= limit) {
+        return { count: headerLines, text: header };
+    }
+    if (!noteLines) return undefined;
     if (note.length > limit) {
         throw new Error(`A table's note is too long to go with its rows: ${note.length} characters, over ${limit}`);
     }
