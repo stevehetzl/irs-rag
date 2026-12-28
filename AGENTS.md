@@ -20,9 +20,11 @@ Decided by the owner:
 - Embeddings are Voyage's `voyage-4`, with 1,024 dimensions.
 - The vector store is Postgres with pgvector, hosted on Neon. Use plain Postgres and nothing
   specific to Neon, since the app also deploys to AWS.
+- The answers are written by Claude Sonnet 5.6 (`claude-sonnet-5-6`), with thinking on: accurate,
+  well-reasoned answers matter more than the lowest cost.
 
-Not decided yet: the model that writes the answers. An issue that needs it names it; don't choose
-one on the side. Record each choice here.
+An issue that needs a choice not listed here names it; don't choose one on the side. Record each
+choice here.
 
 Stack: **Next.js 16** (App Router, TypeScript, React 19) on Node 24.
 
