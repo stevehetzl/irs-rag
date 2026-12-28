@@ -12,6 +12,13 @@ npm test         # node:test, in test/
 npm run build
 ```
 
+## Keys
+
+For local use, put the variables that the sections below name in `.env.local`, one `NAME=value` per
+line. Next.js reads it for the app, and `npm run db:setup` and `npm run ingest` load it too, when
+it exists. A variable already set in your shell wins over the file. Git ignores it: never commit
+it.
+
 ## Database
 
 Passages and their embeddings are stored in Postgres with
