@@ -32,6 +32,8 @@ async function run(args) {
     const pool = new pg.Pool({ connectionString, max: 1 });
     // Unhandled, an idle connection's error would end the command and print the whole error
     pool.on('error', () => {});
+    // A checked-out client needs its own: the pool's covers only idle ones
+    pool.on('connect', (client) => client.on('error', () => {}));
     try {
         await loadAll(chosen, {
             embedder: createVoyageEmbedder(apiKey, fetch),

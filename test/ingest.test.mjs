@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { text } from 'node:stream/consumers';
 import { fileURLToPath } from 'node:url';
 import { ingest, readArguments } from '../lib/ingest.ts';
 import publications from '../publications.json' with { type: 'json' };
@@ -267,6 +270,50 @@ test('ingest without the key and the connection string says to set them', () => 
     assert.equal(status, 1);
     assert.match(stderr, /Set VOYAGE_API_KEY and DATABASE_URL/);
     assert.equal(stdout, '');
+});
+
+/** One message of Postgres's protocol, as a server sends it. */
+function message(type, body) {
+    const header = Buffer.alloc(5);
+    header.write(type);
+    header.writeInt32BE(body.length + 4, 1);
+    return Buffer.concat([header, Buffer.from(body)]);
+}
+
+test('a database connection dropped during a store fails that publication only', async (t) => {
+    // A stand-in for Postgres on this machine. It accepts a login and BEGIN, then hangs up.
+    let connections = 0;
+    const server = createServer((socket) => {
+        connections++;
+        socket.once('data', () => {
+            socket.write(Buffer.concat([message('R', '\0\0\0\0'), message('Z', 'I')]));
+            socket.on('data', (data) => {
+                if (data.toString('latin1', 0, 1) !== 'Q') return socket.destroy();
+                socket.write(Buffer.concat([message('C', 'BEGIN\0'), message('Z', 'T')]));
+            });
+        });
+    });
+    t.after(() => server.close());
+    await once(server.listen(0, '127.0.0.1'), 'listening');
+
+    // Not spawnSync, which would stop the server above from answering
+    const child = spawn(process.execPath, ['--import', FAKE_FETCH, SCRIPT, '501', '502'], {
+        env: {
+            ...process.env,
+            VOYAGE_API_KEY: 'made-up-key',
+            DATABASE_URL: `postgres://made-up-user@127.0.0.1:${server.address().port}/made-up?sslmode=disable`,
+            FAKE_MISSING: ''
+        },
+        timeout: 30_000
+    });
+    const [stderr, [status]] = await Promise.all([text(child.stderr), once(child, 'close')]);
+
+    assert.equal(status, 1, stderr);
+    for (const number of ['501', '502']) {
+        assert.match(stderr, new RegExp(`Publication ${number} failed: Could not store the passages`));
+    }
+    assert.match(stderr, /2 of 2 publications failed/);
+    assert.equal(connections, 2);
 });
 
 test('ingest never prints the key or the connection string', () => {
