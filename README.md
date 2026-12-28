@@ -49,7 +49,8 @@ its old passages and doesn't stop the others, and the command then exits with an
 
 ## Asking a question
 
-`POST /api/ask` answers one question from the stored passages, with citations:
+The home page takes a question and shows the answer, with numbered citations and their sources. It
+calls `POST /api/ask`, which answers one question from the stored passages:
 
 ```sh
 curl http://localhost:3000/api/ask --json '{"question": "Who has to file a return?"}'
