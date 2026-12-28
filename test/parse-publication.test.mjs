@@ -136,6 +136,27 @@ test('a cell across the whole table is written once, and a span ends with its ro
     assert.equal(filing(table), 'Age | Amount\nAge | Limit\nSingle\n65 | $1');
 });
 
+test('in the thead, a heading that spans columns is named once, with which columns they are', () => {
+    const table =
+        '<table><thead>' +
+        '<tr><th colspan="2"></th><th colspan="2">Income</th><th rowspan="2" colspan="2">Form</th></tr>' +
+        // Two cells that say the same are not one that spans both
+        '<tr><th rowspan="2">Age</th><th>Status</th><th>Paid</th><th>Paid</th></tr>' +
+        '<tr><th>Any</th><th colspan="2">Yearly</th><th>A</th><th>B</th></tr>' +
+        '</thead><tbody><tr><td>65</td><td colspan="2">$1</td><td>$2</td><td>C</td><td>D</td></tr></tbody></table>';
+    assert.equal(
+        filing(table),
+        [
+            // An empty cell keeps every column it covers
+            '|  | Income (columns 3–4) | Form (columns 5–6)',
+            'Age | Status | Paid | Paid | Form (columns 5–6)',
+            'Age | Any | Yearly (columns 3–4) | A | B',
+            // A row below the thead has every cell in every column it covers
+            '65 | $1 | $1 | $2 | C | D'
+        ].join('\n')
+    );
+});
+
 /** Each of a section's tables as its lines, split into the header lines and the rest. */
 const tablesOf = ({ text, tables = [] }) =>
     tables.map(({ start, lines, headerLines }) => {
