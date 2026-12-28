@@ -1,0 +1,252 @@
+import { load, type CheerioAPI } from 'cheerio';
+import type { AnyNode, Element } from 'domhandler';
+import type { Publication, Section } from './chunk.ts';
+
+/** Elements that are no part of a publication's text. */
+const DROPPED = [
+    'script',
+    'style',
+    'noscript',
+    'template',
+    'svg',
+    'iframe',
+    'form',
+    'button',
+    'nav',
+    'header',
+    'footer',
+    '[role="navigation"]',
+    '[role="banner"]',
+    '[role="contentinfo"]',
+    // A table of contents
+    '.toc'
+].join(', ');
+
+/** The text of a superscript that marks a footnote, unlike an ordinal's "st". */
+const FOOTNOTE_MARKER = /^\[?\s*([\d*†‡]+(?:\s*,\s*[\d*†‡]+)*)\s*\]?$/;
+
+/** Elements that end the paragraph before them and their own. Lists and tables are read separately. */
+const BLOCKS = new Set(
+    'address article aside blockquote body caption dd details dialog div dl dt fieldset figcaption figure hr li main p pre section summary'.split(' ')
+);
+
+type Heading = { level: number; text: string; anchor?: string };
+/** A paragraph, list or table as text, or a heading. */
+type Block = string | Heading;
+
+/** Reads a publication's web page. `url` is the page's address, which sections link into. */
+export function parsePublication(html: string, number: string, url: string): Publication {
+    const $ = load(html);
+    const titlePattern = new RegExp(`^Publication ${number}(?![\\w-])\\s*(?:\\(([^)]*)\\))?[\\s,:–—-]*(.*)$`, 'i');
+
+    // Read before anything is dropped: the page's h1 may be inside a header element
+    const names = $('h1, head > title')
+        .toArray()
+        .map((element) => titlePattern.exec(flatten($, element).replace(/\s*\|\s*Internal Revenue Service$/i, '')));
+    const title = names.find((match) => match?.[2])?.[2];
+    if (!title) throw new Error(`No title found for Publication ${number} at ${url}`);
+    const year = names.find((match) => /^\d{4}$/.test(match?.[1] ?? ''))?.[1];
+    if (!year) throw new Error(`No tax year found for Publication ${number} at ${url}`);
+
+    $(DROPPED).remove();
+    const main = $('main, [role="main"]').first();
+
+    const sections: Section[] = [];
+    const open: Heading[] = [];
+    let paragraphs: string[] = [];
+    const endSection = () => {
+        if (!paragraphs.length) return;
+        const anchor = open.at(-1)?.anchor;
+        sections.push({
+            headings: open.map((heading) => heading.text),
+            url: anchor ? withAnchor(url, anchor) : url,
+            text: paragraphs.join('\n\n')
+        });
+        paragraphs = [];
+    };
+    for (const block of readBlocks($, (main.length ? main : $('body')).toArray())) {
+        if (typeof block === 'string') {
+            paragraphs.push(block);
+        } else if (titlePattern.exec(block.text)?.[2] !== title) {
+            // Any heading but the page's own title, which is not part of a section's headings
+            endSection();
+            while (open.length && open[open.length - 1].level >= block.level) open.pop();
+            open.push(block);
+        }
+    }
+    endSection();
+    // Text with no heading anywhere is more likely an error page than a publication
+    if (!sections.some((section) => section.headings.length)) {
+        throw new Error(`No sections found for Publication ${number} at ${url}`);
+    }
+
+    return { number, title, taxYear: Number(year), sections };
+}
+
+/** The nodes' paragraphs, lists, tables and headings, in document order. */
+function readBlocks($: CheerioAPI, nodes: AnyNode[]): Block[] {
+    const blocks: Block[] = [];
+    let inline = '';
+    // An empty <a id> or <a name> with no text after it yet, which belongs to a heading that follows
+    let anchor: string | undefined;
+
+    const endParagraph = () => {
+        const text = collapse(inline);
+        if (text) blocks.push(text);
+        inline = '';
+    };
+    const add = (block: Block) => {
+        endParagraph();
+        if (typeof block !== 'string' || block) {
+            blocks.push(block);
+            anchor = undefined;
+        }
+    };
+    const visit = (node: AnyNode) => {
+        if (!('attribs' in node)) {
+            // Text, as opposed to a comment
+            if (node.nodeType === 3 && 'data' in node) {
+                inline += node.data;
+                if (node.data.trim()) anchor = undefined;
+            }
+            return;
+        }
+        const { name, attribs, children } = node;
+        const level = /^h([1-6])$/.exec(name)?.[1];
+        if (level) {
+            const text = flatten($, node);
+            if (text) add({ level: Number(level), text, anchor: headingAnchor($, node) ?? anchor });
+        } else if (name === 'ul' || name === 'ol') {
+            add(listText($, node));
+        } else if (name === 'table') {
+            add(tableText($, node));
+        } else if (name === 'sup' && footnoteMarker($, node)) {
+            // Set apart, so that it does not read as more digits of an amount before it
+            inline += ` [${footnoteMarker($, node)}]`;
+            anchor = undefined;
+        } else if (name === 'br') {
+            inline += ' ';
+        } else if (name === 'a' && !attribs.href && (attribs.id || attribs.name) && !$(node).text().trim()) {
+            anchor = attribs.id || attribs.name;
+        } else if (BLOCKS.has(name)) {
+            endParagraph();
+            children.forEach(visit);
+            endParagraph();
+        } else {
+            children.forEach(visit);
+        }
+    };
+
+    nodes.forEach(visit);
+    endParagraph();
+    return blocks;
+}
+
+/** The heading's own id, or that of an anchor inside it. */
+function headingAnchor($: CheerioAPI, heading: Element): string | undefined {
+    const inside = $(heading).find('a:not([href])').filter('[id], [name]').first();
+    return heading.attribs.id || inside.attr('id') || inside.attr('name');
+}
+
+/** What a superscript says, without brackets, if it marks a footnote. */
+function footnoteMarker($: CheerioAPI, sup: Element): string | undefined {
+    return FOOTNOTE_MARKER.exec($(sup).text().trim())?.[1];
+}
+
+/** All of an element's text on one line. */
+function flatten($: CheerioAPI, element: Element): string {
+    return collapse(readBlocks($, element.children).map(blockText).join(' '));
+}
+
+/** One line per item, with what an item holds after its first line indented. */
+function listText($: CheerioAPI, list: Element): string {
+    let next = Number(list.attribs.start ?? 1);
+    return list.children
+        .flatMap((child) => {
+            if (!('attribs' in child)) return [];
+            const isItem = child.name === 'li';
+            const text = readBlocks($, isItem ? child.children : [child]).map(blockText).join('\n');
+            if (!text) return [];
+            const marker = !isItem ? '  ' : list.name === 'ol' ? `${next++}. ` : '- ';
+            return [marker + text.replaceAll('\n', '\n  ')];
+        })
+        .join('\n');
+}
+
+/** The caption, then one line per row, with cells separated by " | ". */
+function tableText($: CheerioAPI, table: Element): string {
+    const caption = $(table).children('caption').toArray().map((element) => flatten($, element));
+    const rows = tableRows($, table).map((cells) => cells.join(' | ').trim());
+    return [...caption, ...rows].filter(Boolean).join('\n');
+}
+
+/** A cell that reaches down into this many more rows. */
+type Spanning = { text: string; rows: number };
+
+/** Each row's cells by column. A cell that spans rows or columns is repeated in each one it covers. */
+function tableRows($: CheerioAPI, table: Element): string[][] {
+    const result: string[][] = [];
+    // By column, the cells from the rows above that cover the next one too
+    let spanning: Spanning[] = [];
+    let group: Element['parent'] = null;
+    const rows = $(table)
+        .find('tr')
+        // Not the rows of a table inside a cell: those are part of the cell's text
+        .filter((_, row) => $(row).closest('table')[0] === table)
+        .toArray();
+    for (const row of rows) {
+        // A span ends with its thead, tbody or tfoot
+        if (row.parent !== group) spanning = [];
+        group = row.parent;
+
+        const cells: string[] = [];
+        const below: Spanning[] = [];
+        spanning.forEach(({ text, rows }, column) => {
+            cells[column] = text;
+            if (rows > 1) below[column] = { text, rows: rows - 1 };
+        });
+        const own = $(row)
+            .children('th, td')
+            .toArray()
+            .map((cell) => ({ text: flatten($, cell), ...cellSpan(cell) }));
+        // One cell by itself, such as a subheading or a note across the table, is written once
+        const alone = own.length === 1 && !spanning.length;
+        let column = 0;
+        for (const { text, rowspan, colspan } of own) {
+            while (cells[column] !== undefined) column++;
+            for (let covered = 0; covered < colspan; covered++, column++) {
+                cells[column] = text;
+                if (rowspan > 1) below[column] = { text, rows: rowspan - 1 };
+            }
+        }
+        spanning = below;
+        // A row with no text of its own adds nothing to the rows above
+        if (own.some(({ text }) => text)) result.push(alone ? [own[0].text] : cells);
+    }
+    return result;
+}
+
+/** How many rows and columns a cell covers, within the limits browsers put on them. */
+function cellSpan({ attribs }: Element): { rowspan: number; colspan: number } {
+    const rowspan = Number.parseInt(attribs.rowspan ?? '', 10);
+    const colspan = Number.parseInt(attribs.colspan ?? '', 10);
+    return {
+        // 0 is all the rows that are left
+        rowspan: rowspan === 0 ? Infinity : rowspan > 0 ? rowspan : 1,
+        colspan: colspan > 0 ? Math.min(colspan, 1000) : 1
+    };
+}
+
+function blockText(block: Block): string {
+    return typeof block === 'string' ? block : block.text;
+}
+
+function collapse(text: string): string {
+    return text.replace(/\s+/g, ' ').trim();
+}
+
+function withAnchor(url: string, anchor: string): string {
+    const target = new URL(url);
+    target.hash = anchor;
+    return target.href;
+}
