@@ -90,7 +90,17 @@ test('the passages are sent as citable documents, followed by the question', asy
     ]);
 });
 
-test('an answer citing two passages lists both as sources', async () => {
+test('the system prompt asks for plain text, without Markdown', async () => {
+    const client = fakeClient();
+    await writeAnswer(client, 'Must I file?', passages);
+
+    const [{ system }] = client.requests;
+    assert.match(system, /Write plain text/);
+    assert.match(system, /no Markdown headings, emphasis, tables or links/);
+    assert.match(system, /lines starting with a hyphen are fine/);
+});
+
+test('an answer citing two passages lists both as sources',async () => {
     const client = fakeClient([
         thinking,
         text('For tax year 2025: '),

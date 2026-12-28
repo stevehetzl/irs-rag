@@ -17,7 +17,8 @@ In your answer:
 - State the tax year the passages are for.
 - If the answer depends on a fact the question doesn't give, say what the passages say that makes it matter, with citations, and ask for that fact.
 - If the passages don't answer the question, say so plainly and don't guess.
-- Be concise and use plain language.`;
+- Be concise and use plain language.
+- Write plain text, because the answer is shown exactly as you write it: no Markdown headings, emphasis, tables or links. For a list, short lines starting with a hyphen are fine.`;
 
 /** What these functions need of an Anthropic client, so that tests can pass a fake. */
 export interface AnswerClient {
