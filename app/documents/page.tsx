@@ -1,13 +1,11 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import catalog from '@/catalog.json';
-import site from '@/site.json';
 import { readAuthConfig } from '../../lib/auth.ts';
 import { readSession } from '../../lib/session.ts';
-import OwnerSignIn from '../owner-sign-in.tsx';
+import Masthead from '../masthead.tsx';
 import Documents from './documents.tsx';
 
 export const metadata: Metadata = { title: 'Documents' };
@@ -24,13 +22,7 @@ export default async function DocumentsPage() {
             <main>
                 <div className="band">
                     <div className="wrap">
-                        <div className="masthead">
-                            <p className="brand">
-                                {/* No alt text: the name is right beside it */}
-                                <Image src="/icon.svg" alt="" width={32} height={32} />
-                                <Link href="/">{site.name}</Link>
-                            </p>
-                        </div>
+                        <Masthead />
                         <h1>Documents</h1>
                         <p className="lede">The publications that the answers come from.</p>
                     </div>
@@ -46,7 +38,6 @@ export default async function DocumentsPage() {
                     <p>
                         <Link href="/">Back to the questions</Link>
                     </p>
-                    <OwnerSignIn />
                 </div>
             </footer>
         </>

@@ -1,8 +1,6 @@
 import { PHASE_PRODUCTION_BUILD } from 'next/constants';
-import Image from 'next/image';
 import type { ReactNode } from 'react';
 import publications from '@/publications.json';
-import site from '@/site.json';
 import { MAX_QUESTION_CHARACTERS } from '../lib/ask.ts';
 import { MAX_PASSAGE_LENGTH } from '../lib/chunk.ts';
 import { irsUrl } from '../lib/citations.ts';
@@ -12,10 +10,8 @@ import { connectLibrary } from '../lib/load-services.ts';
 import { DEFAULT_SEARCH_LIMIT } from '../lib/store.ts';
 import AskForm from './ask-form.tsx';
 import Cover from './cover.tsx';
-import { AnswerIcon, GitHubIcon, IndexIcon, SearchIcon, SplitIcon } from './icons.tsx';
-import OwnerSignIn from './owner-sign-in.tsx';
-
-const REPO = 'https://github.com/stevehetzl/irs-rag';
+import { AnswerIcon, IndexIcon, SearchIcon, SplitIcon } from './icons.tsx';
+import Masthead from './masthead.tsx';
 
 /** The page is made again at most once a minute, which is how often the database is read. */
 export const revalidate = 60;
@@ -29,17 +25,7 @@ export default async function Home() {
             <main>
                 <div className="band">
                     <div className="wrap">
-                        <div className="masthead">
-                            <p className="brand">
-                                {/* No alt text: the name is right beside it */}
-                                <Image src="/icon.svg" alt="" width={32} height={32} />
-                                {site.name}
-                            </p>
-                            <a className="code" href={REPO}>
-                                <GitHubIcon />
-                                Code on GitHub
-                            </a>
-                        </div>
+                        <Masthead />
                         <h1>Ask the IRS publications a tax question</h1>
                         <p className="lede">
                             The answer comes from the publications’ own text. The parts it can back up are{' '}
@@ -98,7 +84,6 @@ export default async function Home() {
                         Built by <a href="https://stevehetzel.com">Steve Hetzel</a>. Not affiliated with the IRS, and
                         not tax advice.
                     </p>
-                    <OwnerSignIn />
                 </div>
             </footer>
         </>
