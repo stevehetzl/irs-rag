@@ -49,7 +49,8 @@ Layout:
   can't be read, as in the page the build makes.
 - The look: a dark theme for everyone (the owner's choice; no light mode) in near-black greys
   (`app/globals.css`), like the owner's other sites, and one colour, the logo's amber, which only marks
-  what a source backs up. Icons are drawn in `app/icons.tsx`; no icon package, web font or image from
+  what a source backs up. It should read as a finished tool, not a demo page: a slim header, a small
+  heading, compact type and no hero, decorative icons or pure white text (the owner, #63). Icons are drawn in `app/icons.tsx`; no icon package, web font or image from
   elsewhere, and nothing that looks like an official IRS page.
 - An answer is plain text that `lib/answer-blocks.ts` reads into headings, lists and paragraphs. The
   system prompt in `lib/answer.ts` asks for that shape: change them together.

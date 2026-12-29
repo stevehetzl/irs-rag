@@ -19,18 +19,13 @@ export default async function DocumentsPage() {
 
     return (
         <>
-            <main>
-                <div className="band">
-                    <div className="wrap">
-                        <Masthead />
-                        <h1>Documents</h1>
-                        <p className="lede">The publications that the answers come from.</p>
-                    </div>
-                </div>
-
-                <div className="wrap">
-                    <Documents catalog={catalog} />
-                </div>
+            <Masthead />
+            <main className="wrap">
+                <header className="intro">
+                    <h1>Documents</h1>
+                    <p>The publications that the answers come from.</p>
+                </header>
+                <Documents catalog={catalog} />
             </main>
 
             <footer>
