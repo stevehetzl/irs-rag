@@ -1,6 +1,36 @@
 # irs-rag
 
-Answers questions about IRS publications, with citations to the source.
+Answers questions about IRS publications, with citations to the source. Ask a tax question, and each
+cited part of the answer links to the passage it came from. Not affiliated with the IRS, and not tax
+advice.
+
+**Try it: [irs-rag.vercel.app](https://irs-rag.vercel.app)**
+
+![The question "What is the standard deduction if I’m single and under 65?" and its answer, $15,750 for tax year 2025, with the cited words underlined and numbered. Beside it, the five sources, from Publications 501 and 17, each with a link to irs.gov.](docs/images/answer.webp)
+
+## How it works
+
+1. Each publication is cut at its headings into passages.
+2. Voyage's `voyage-4` turns each passage into a vector, stored in Postgres with pgvector.
+3. A question becomes a vector too, and the 8 closest passages are picked.
+4. Claude Sonnet 5.6 answers only from those passages and cites them. An answer that cites nothing
+   isn't shown.
+
+## What it doesn't do well
+
+- **It knows only what is loaded.** `publications.json` starts it with five publications (17, 501,
+  502, 503 and 596). It hasn't read the forms, their instructions or the tax law itself.
+- **No follow-ups.** Each question is answered on its own. When an answer asks for a missing fact, as
+  the one above does, ask the whole question again with the fact in it.
+- **Search can miss.** If the passage that matters isn't among the 8 picked, the answer leaves it out
+  or says it doesn't know. Big lookup tables, whose passages all look alike, are the hard case.
+- **A citation isn't a proof.** Only the underlined words are tied to a passage. The rest of an
+  answer, its opening sentences included, is the model's own wording, so check what matters.
+- **Tables turn into plain text**, and a worksheet is hard to follow that way.
+- **It can be out of date.** A publication changes here only when someone loads it again, and not all
+  are for the same tax year, so look at the date on each source.
+
+## Running it
 
 A [Next.js](https://nextjs.org) app (App Router, TypeScript).
 
@@ -74,10 +104,12 @@ footnotes.
 ## Loading from the app
 
 The signed-in owner (below) can also load and remove publications, on the **Documents** page
-(`/documents`, linked beside their name at the foot of the page). It lists what is loaded, adds
+(`/documents`, linked beside their name at the top of the page). It lists what is loaded, adds
 publications, and shows each load's stages and passages as it goes. Anyone else gets a 404.
 What can be loaded is the list in `catalog.json`, by number: no address is ever taken from a
 request. `publications.json` stays the starting set for the command above.
+
+![The Documents page during a load: Publication 505 at the Embed stage with 0 of 244 passages, the loaded publications with their tax year and passage counts, and the list of those that can be added.](docs/images/loading.webp)
 
 The home page lists the publications that the database holds and counts their passages, reading it
 at most once a minute. When it can't be read, it lists those of `publications.json` instead. So does
@@ -123,6 +155,8 @@ yet. It opens a drawer of the loads, and opening it marks them as seen in the da
 device. A load that finishes while the app is open also shows a short message in a corner. The app
 reads the jobs every 2 seconds while one is unfinished, every 10 while only the drawer is open, else
 once a minute, and never while the tab is hidden (`lib/notice-view.ts`).
+
+![The notification drawer, open at the right of the home page: one load under way, one waiting, and three finished, each with its passage count and how long it took.](docs/images/notifications.webp)
 
 These routes need `DATABASE_URL` with the schema applied, `VOYAGE_API_KEY`, and the sign-in set up.
 Until `npm run db:setup` has made the `load_jobs` table, they answer that it has to be run, and the
