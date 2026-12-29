@@ -1,4 +1,4 @@
-import { chunkPublication, type Passage } from './chunk.ts';
+import { chunkPublication, datingOf, type Dating, type Passage } from './chunk.ts';
 import type { Embedder } from './embeddings.ts';
 import { parsePublication } from './parse-publication.ts';
 
@@ -23,16 +23,15 @@ export interface PassageStore {
 }
 
 export type Outcome =
-    | {
+    | (Dating & {
           number: string;
           ok: true;
           title: string;
-          taxYear: number;
           sections: number;
           passages: number;
           /** The notes added to its lookup tables, to be checked against the publication. */
           lookupNotes?: string[];
-      }
+      })
     | { number: string; ok: false; error: string };
 
 /** Where the loading of one publication is, with its passages embedded so far and in all. */
@@ -95,7 +94,7 @@ export async function ingest({
                 number,
                 ok: true,
                 title: publication.title,
-                taxYear: publication.taxYear,
+                ...datingOf(publication),
                 sections: publication.sections.length,
                 passages: passages.length,
                 ...(publication.lookupNotes && { lookupNotes: publication.lookupNotes })

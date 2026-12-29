@@ -7,7 +7,8 @@ CREATE TABLE IF NOT EXISTS passages (
     id text PRIMARY KEY,
     publication text NOT NULL,
     title text NOT NULL,
-    tax_year integer NOT NULL,
+    -- Null for a publication with a revision date instead
+    tax_year integer,
     headings text[] NOT NULL,
     url text NOT NULL,
     position integer NOT NULL,
@@ -22,6 +23,10 @@ CREATE TABLE IF NOT EXISTS passages (
 ALTER TABLE passages ADD COLUMN IF NOT EXISTS loaded_at timestamptz;
 -- Set apart, so that the passages from before don't get the time of this change
 ALTER TABLE passages ALTER COLUMN loaded_at SET DEFAULT now();
+
+-- A publication is dated by its tax year or else by its revision date, such as '12/2025'
+ALTER TABLE passages ADD COLUMN IF NOT EXISTS revision text;
+ALTER TABLE passages ALTER COLUMN tax_year DROP NOT NULL;
 
 -- No vector index on purpose: exact search is fast enough for a few thousand passages, and it
 -- finds the true nearest ones.

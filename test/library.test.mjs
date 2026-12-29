@@ -42,6 +42,17 @@ test('the loaded publications come in the order of their numbers', async () => {
     assert.match(queries[0], /max\(loaded_at\)/);
 });
 
+test('a publication with a revision date is listed with it, and with no tax year', async () => {
+    const db = {
+        async query() {
+            return { rows: [{ ...row('54', 2), tax_year: null, revision: '12/2025' }] };
+        }
+    };
+    const [publication] = await listLoaded(db);
+    assert.equal(publication.revision, '12/2025');
+    assert.ok(!('taxYear' in publication));
+});
+
 test('a database without the column for the load time still lists them', async () => {
     const queries = [];
     const db = {

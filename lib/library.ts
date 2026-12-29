@@ -1,12 +1,12 @@
+import { datingOf, type Dating } from './chunk.ts';
 import type { Queryable } from './store.ts';
 
 // The publications the database holds: for the owner's list, and for the home page.
 
-export type LoadedPublication = {
+export type LoadedPublication = Dating & {
     /** For example "501". */
     number: string;
     title: string;
-    taxYear: number;
     /** The publication's page on irs.gov. */
     url: string;
     passages: number;
@@ -23,13 +23,15 @@ export type Library = {
 
 // A passage's address ends with its section, which is cut off
 const list = (loadedAt: string) => `SELECT publication, min(title) AS title, max(tax_year) AS tax_year,
-        split_part(min(url), '#', 1) AS url, count(*)::int AS passages, ${loadedAt} AS loaded_at
+        max(revision) AS revision, split_part(min(url), '#', 1) AS url, count(*)::int AS passages, ${loadedAt} AS loaded_at
     FROM passages GROUP BY publication`;
 
 type Row = {
     publication: string;
     title: string;
-    tax_year: number;
+    /** Null for a publication with a revision date instead. */
+    tax_year: number | null;
+    revision: string | null;
     url: string;
     passages: number;
     loaded_at: Date | null;
@@ -49,7 +51,7 @@ export async function listLoaded(db: Queryable): Promise<LoadedPublication[]> {
         .map((row) => ({
             number: row.publication,
             title: row.title,
-            taxYear: row.tax_year,
+            ...datingOf(row.tax_year === null ? { revision: row.revision as string } : { taxYear: row.tax_year }),
             url: row.url,
             passages: row.passages,
             loadedAt: row.loaded_at

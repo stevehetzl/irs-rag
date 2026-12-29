@@ -62,12 +62,13 @@ test("a publication's old passages are deleted and the new ones inserted in one 
     // Every tax year goes, so the year is not part of the condition
     assert.equal(remove.text, 'DELETE FROM passages WHERE publication = $1');
     assert.deepEqual(remove.values, ['999']);
-    assert.match(first.text, /\$10::vector/);
+    assert.match(first.text, /\$11::vector/);
     assert.deepEqual(first.values, [
         'p999-2025-0',
         '999',
         'A made-up publication',
         2025,
+        null,
         ['Made-up chapter', 'Filing'],
         'https://example.com/p999#filing',
         0,
@@ -143,6 +144,19 @@ test('a search takes another limit', async () => {
     const client = fakeClient();
     await searchPassages(client, [1], 'made-up-model', 3);
     assert.equal(client.queries[0].values[2], 3);
+});
+
+test('a passage with a revision date is stored and read back without a tax year', async () => {
+    const revised = { ...passage(0), id: 'p999-rev2025-12-0', revision: '12/2025' };
+    delete revised.taxYear;
+    const client = fakeClient();
+    await replacePublication(client, [revised], [[1]], 'made-up-model');
+    assert.deepEqual(client.queries[2].values.slice(3, 5), [null, '12/2025']);
+
+    const rows = [{ ...revised, tax_year: null, similarity: 0.9 }];
+    assert.deepEqual(await searchPassages(fakeClient({ rows }), [1], 'made-up-model'), [
+        { passage: revised, similarity: 0.9 }
+    ]);
 });
 
 test('rows come back as passages with their similarity, in the same order', async () => {

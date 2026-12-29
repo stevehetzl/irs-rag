@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { irsUrl } from '../../lib/citations.ts';
+import { dateLabel, irsUrl } from '../../lib/citations.ts';
 import { readJobs, readPublications, removeLoaded, startLoad, type LoadedView } from '../../lib/documents-client.ts';
 import { createPoller, type Poller } from '../../lib/job-poller.ts';
 import {
@@ -224,7 +224,7 @@ export default function Documents({ catalog }: { catalog: Entry[] }) {
                     {!loaded && !readProblem && <p className="notice">Reading the list…</p>}
                     {loaded?.length === 0 && <p className="notice">Nothing is loaded yet.</p>}
                     <ul className="publications">
-                        {loaded?.map(({ number, title, taxYear, url, passages, loadedAt }) => {
+                        {loaded?.map(({ number, title, taxYear, revision, url, passages, loadedAt }) => {
                             const link = irsUrl(url);
                             const inUse = loading.has(number);
                             return (
@@ -233,7 +233,7 @@ export default function Documents({ catalog }: { catalog: Entry[] }) {
                                     <div>
                                         <h3>{link ? <a href={link}>{title}</a> : title}</h3>
                                         <p className="notice">
-                                            Tax year {taxYear} · {passages.toLocaleString('en-US')} passages ·{' '}
+                                            {dateLabel({ taxYear, revision })} · {passages.toLocaleString('en-US')} passages ·{' '}
                                             {loadedAt ? `Loaded ${formatTime(loadedAt)}` : 'Load time not recorded'}
                                         </p>
                                         {confirming === number ? (

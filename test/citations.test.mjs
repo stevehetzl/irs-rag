@@ -1,9 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { irsUrl, numberCitations } from '../lib/citations.ts';
+import { dateLabel, irsUrl, numberCitations } from '../lib/citations.ts';
 
 const source = (id) => ({ id, publication: '999', title: 'A made-up publication' });
 const part = (text, ...passageIds) => ({ text, passageIds });
+
+test('a revision date is never labeled as a tax year', () => {
+    assert.equal(dateLabel({ taxYear: 2025 }), 'Tax year 2025');
+    assert.equal(dateLabel({ revision: '12/2025' }), 'Revised 12/2025');
+});
 
 test('sources are numbered in the order the answer first cites them', () => {
     const { parts, sources } = numberCitations(
