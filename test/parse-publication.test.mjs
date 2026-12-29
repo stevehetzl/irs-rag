@@ -112,6 +112,28 @@ test('each passage of a split table starts with a title that is outside the tabl
     }
 });
 
+test("a table's number is kept apart from its title, in a heading and in a passage", () => {
+    const title = (number) => `<span class="label">Table ${number}.</span><span>Made-up Limits</span>`;
+    const body =
+        `<h2>${title(8)}</h2>` +
+        `<div class="table"><p class="title"><strong>${title(8)}</strong></p><table><tr><td>A</td></tr></table></div>` +
+        `<table><caption>${title('10-3')}</caption><tr><td>B</td></tr></table>`;
+    const publication = parse(page(TITLE, body));
+    assert.deepEqual(publication.sections[0].headings, ['Table 8. Made-up Limits']);
+    const [passage] = chunkPublication(publication);
+    assert.equal(passage.text, 'Table 8. Made-up Limits\nA\n\nTable 10-3. Made-up Limits\nB');
+});
+
+test("a table's number is kept apart from a title that starts with a year", () => {
+    assert.equal(filing('<p>Table 1.2025 Made-up Limits</p>'), 'Table 1. 2025 Made-up Limits');
+});
+
+test('no space is added inside a number or a word, or later in a text', () => {
+    for (const text of ['Table 3.1 Made-up Limits', 'Table 8. Limits', 'Table 8.a', 'See Table 8.Limits', 'U.S.Made']) {
+        assert.equal(filing(`<p>${text}</p>`), text);
+    }
+});
+
 test('a title without a table, and a paragraph that is no such title, stay paragraphs', () => {
     const table = '<table><tr><td>A</td></tr></table>';
     assert.equal(filing('<div class="table"><p class="title">Alone</p></div><p>Text.</p>'), 'Alone\n\nText.');
