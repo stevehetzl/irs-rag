@@ -71,7 +71,8 @@ export default function Documents({ catalog }: { catalog: Entry[] }) {
             if (!publications.ok) {
                 stale.current = true;
                 setReadProblem(publications.message);
-                return !publications.signedOut && list.some(isActive);
+                // Those on screen too, or a failure as the last load finishes would leave it shown as running
+                return !publications.signedOut && [...list, ...(seenJobs.current ?? [])].some(isActive);
             }
             finishedJobs.current = finished;
             setLoaded(publications.value);
