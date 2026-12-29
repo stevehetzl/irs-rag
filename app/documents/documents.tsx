@@ -11,15 +11,29 @@ import {
     type LoadedView
 } from '../../lib/documents-client.ts';
 import { createPoller, type Poller } from '../../lib/job-poller.ts';
-import { announcement, filterCatalog, isActive, shownJobs, type JobView } from '../../lib/load-view.ts';
+import {
+    announcement,
+    filterCatalog,
+    isActive,
+    resetPlan,
+    resetSummary,
+    shownJobs,
+    type JobView
+} from '../../lib/load-view.ts';
 import Cover from '../cover.tsx';
 import { useNotifications } from '../notifications.tsx';
 import Progress from '../progress.tsx';
 
 type Entry = { number: string; title: string; url: string };
 
-/** The loads under way, the loaded publications and the publications that can be added. */
-export default function Documents({ catalog }: { catalog: Entry[] }) {
+/** In place of a publication's number, when a reset is being asked about. */
+const RESET = 'all';
+
+/**
+ * The loads under way, the loaded publications and the publications that can be added. `originals`
+ * has the numbers of those that a reset goes back to.
+ */
+export default function Documents({ catalog, originals }: { catalog: Entry[]; originals: string[] }) {
     const [jobs, setJobs] = useState<JobView[]>([]);
     const [now, setNow] = useState(0);
     /** Null until it was first read. */
@@ -29,7 +43,7 @@ export default function Documents({ catalog }: { catalog: Entry[] }) {
     const [said, setSaid] = useState('');
     const [query, setQuery] = useState('');
     const [chosen, setChosen] = useState<string[]>([]);
-    /** The number of the publication whose removal is being asked about. */
+    /** The number of the publication whose removal is being asked about, or `RESET`. */
     const [confirming, setConfirming] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
     const { loadStarted, retried } = useNotifications();
@@ -104,6 +118,9 @@ export default function Documents({ catalog }: { catalog: Entry[] }) {
     const addable = catalog.filter(
         ({ number }) => !loading.has(number) && !loaded?.some((publication) => publication.number === number)
     );
+    const plan = resetPlan(loaded ?? [], originals);
+    // Not until the list was read, or everything would look missing
+    const resettable = !!loaded && plan.remove.length + plan.load.length > 0;
     const matches = filterCatalog(addable, query);
     // Also those that the filter hides
     const picked = chosen.filter((number) => addable.some((entry) => entry.number === number));
@@ -150,6 +167,36 @@ export default function Documents({ catalog }: { catalog: Entry[] }) {
             stale.current = true;
             setSaid(`Publication ${number} was removed.`);
             // The button that had the focus goes away with its publication
+            loadedHeading.current?.focus();
+        });
+    }
+
+    /** Stops at the first step that fails. Pressed again, it does what is left. */
+    function reset() {
+        // A load can have started since the question was asked, on another device too
+        if (loading.size) return;
+        return send(async () => {
+            // Also after a failure, as some may be removed by then
+            stale.current = true;
+            for (const number of plan.remove) {
+                const reply = await removeLoaded(number);
+                if (!reply.ok) {
+                    setProblem(reply.message);
+                    keep(RESET);
+                    return;
+                }
+            }
+            for (const number of plan.load) {
+                const reply = await startLoad(number);
+                if (!reply.ok) {
+                    setProblem(reply.message);
+                    keep(RESET);
+                    return;
+                }
+                loadStarted();
+            }
+            setConfirming(null);
+            setSaid(plan.load.length ? 'The missing publications are being loaded.' : 'The publications were reset.');
             loadedHeading.current?.focus();
         });
     }
@@ -233,9 +280,45 @@ export default function Documents({ catalog }: { catalog: Entry[] }) {
                 )}
 
                 <section className="panel" aria-labelledby="loaded-heading">
-                    <h2 id="loaded-heading" ref={loadedHeading} tabIndex={-1}>
-                        Loaded
-                    </h2>
+                    <div className="panel-head">
+                        <h2 id="loaded-heading" ref={loadedHeading} tabIndex={-1}>
+                            Loaded
+                        </h2>
+                        {resettable && confirming !== RESET && (
+                            <button
+                                type="button"
+                                className="secondary"
+                                id={`remove-${RESET}`}
+                                aria-disabled={sending || loading.size > 0}
+                                onClick={() => !sending && !loading.size && setConfirming(RESET)}
+                            >
+                                Reset to the original {originals.length}
+                            </button>
+                        )}
+                    </div>
+                    {resettable && confirming === RESET && (
+                        <div
+                            className="actions reset"
+                            role="group"
+                            aria-labelledby="confirm-reset"
+                            onKeyDown={(event) => event.key === 'Escape' && keep(RESET)}
+                        >
+                            <p id="confirm-reset">
+                                Reset to the original {originals.length} publications? {resetSummary(plan)}
+                            </p>
+                            <button
+                                type="button"
+                                className="secondary danger"
+                                aria-disabled={sending || loading.size > 0}
+                                onClick={reset}
+                            >
+                                Yes, reset
+                            </button>
+                            <button type="button" className="secondary" ref={keepButton} onClick={() => keep(RESET)}>
+                                Keep them
+                            </button>
+                        </div>
+                    )}
                     {!loaded && !readProblem && <p className="notice">Reading the list…</p>}
                     {loaded?.length === 0 && <p className="notice">Nothing is loaded yet.</p>}
                     <ul className="publications">

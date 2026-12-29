@@ -182,6 +182,14 @@ mark {
     background: var(--surface);
 }
 
+.panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
 /* The question and its answer, with what they come from beside them. The documents use it too */
 .ask-layout {
     display: grid;
@@ -585,7 +593,8 @@ summary {
     margin-top: 0.625rem;
 }
 
-.publications .actions p {
+.publications .actions p,
+.actions.reset p {
     flex-basis: 100%;
     margin: 0;
 }

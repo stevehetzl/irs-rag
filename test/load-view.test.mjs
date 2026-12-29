@@ -7,6 +7,8 @@ import {
     filterCatalog,
     isActive,
     latestJobs,
+    resetPlan,
+    resetSummary,
     shownJobs,
     stagesOf,
     timeTaken
@@ -97,6 +99,23 @@ test('a failed job is shown until its publication is loaded after it', () => {
     assert.equal(shown(null), 1);
     assert.equal(shown('2025-12-01T00:00:00.000Z'), 1);
     assert.equal(shown('2026-01-02T00:00:00.000Z'), 0);
+});
+
+test('a reset removes what is not original and loads only what is missing', () => {
+    const plan = (...loaded) => resetPlan(loaded.map((number) => ({ number })), ['17', '501']);
+    assert.deepEqual(plan('17', '501'), { remove: [], load: [] });
+    assert.deepEqual(plan('17', '501', '505'), { remove: ['505'], load: [] });
+    assert.deepEqual(plan('501', '505', '970'), { remove: ['505', '970'], load: ['17'] });
+    assert.deepEqual(plan(), { remove: [], load: ['17', '501'] });
+});
+
+test('a reset says what it will do', () => {
+    assert.equal(resetSummary({ remove: ['505'], load: [] }), 'This removes 505.');
+    assert.equal(resetSummary({ remove: [], load: ['17', '501'] }), 'This loads 17 and 501.');
+    assert.equal(
+        resetSummary({ remove: ['505', '590-A', '970'], load: ['17'] }),
+        'This removes 505, 590-A, and 970, then loads 17.'
+    );
 });
 
 test('a screen reader is told of new stages, without any counts', () => {

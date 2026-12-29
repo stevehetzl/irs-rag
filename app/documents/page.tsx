@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import catalog from '@/catalog.json';
+import originals from '@/publications.json';
 import { readAuthConfig } from '../../lib/auth.ts';
 import { readSession } from '../../lib/session.ts';
 import Masthead from '../masthead.tsx';
@@ -25,7 +26,7 @@ export default async function DocumentsPage() {
                     <h1>Documents</h1>
                     <p>The publications that the answers come from.</p>
                 </header>
-                <Documents catalog={catalog} />
+                <Documents catalog={catalog} originals={originals.map(({ number }) => number)} />
             </main>
 
             <footer>
