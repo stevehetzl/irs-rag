@@ -18,6 +18,12 @@ CREATE TABLE IF NOT EXISTS passages (
     embedding vector(1024) NOT NULL
 );
 
+-- When the passage was stored, which is when its publication was loaded. Null for passages that were
+-- stored before this column.
+ALTER TABLE passages ADD COLUMN IF NOT EXISTS loaded_at timestamptz;
+-- Set apart, so that the passages from before don't get the time of this change
+ALTER TABLE passages ALTER COLUMN loaded_at SET DEFAULT now();
+
 -- A publication is dated by its tax year or else by its revision date, such as '12/2025'
 ALTER TABLE passages ADD COLUMN IF NOT EXISTS revision text;
 ALTER TABLE passages ALTER COLUMN tax_year DROP NOT NULL;

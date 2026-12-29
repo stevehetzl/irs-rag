@@ -1,7 +1,7 @@
 // The owner's routes' logic, with the jobs in memory and the run of them faked.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { listJobs, removePublication, startJob } from '../lib/load-api.ts';
+import { listJobs, listPublications, removePublication, startJob } from '../lib/load-api.ts';
 import { runWaiting } from '../lib/load-job.ts';
 import { createSession } from '../lib/session.ts';
 import { fakeJobs } from './fixtures/fake-jobs.mjs';
@@ -33,7 +33,7 @@ function fakeApi({ work = async () => {}, connect } = {}) {
         catalog,
         connect: () => {
             connects++;
-            return connect ? connect() : { jobs, work };
+            return connect ? connect() : { jobs, work, publications: async () => [] };
         },
         log: (message) => logged.push(message)
     };
@@ -53,7 +53,8 @@ function fakeApi({ work = async () => {}, connect } = {}) {
 const ROUTES = {
     'start a job': ({ api, defer }, options) => startJob(start('501', options), api, defer),
     'list the jobs': ({ api, defer }, options) => listJobs(request('GET', options), api, defer),
-    'remove a publication': ({ api }, options) => removePublication(request('DELETE', options), '501', api)
+    'remove a publication': ({ api }, options) => removePublication(request('DELETE', options), '501', api),
+    'list the publications': ({ api }, options) => listPublications(request('GET', options), api)
 };
 
 const otherKey = { ...config, sessionSecret: 'another-secret-of-32-characters-or-more' };
