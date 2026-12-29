@@ -84,7 +84,6 @@ test('a table is one line per row, with cells separated', () => {
         section('Filing Limits').text,
         [
             'Table 1. Filing Limits',
-            '',
             'If your status is | and you are | file if income is at least',
             'Single | under 65 | $1,000',
             'Single | 65 or older | $2,000'
@@ -99,6 +98,26 @@ test("a table's caption goes with its rows, and a table in a cell stays in the c
 });
 
 const filing = (body) => parse(page(TITLE, `<h2>Filing</h2>${body}`)).sections[0].text;
+
+test('each passage of a split table starts with a title that is outside the table element', () => {
+    const row = (i) => `<tr><td>Made-up item ${i}</td><td>${'No. '.repeat(20)}</td></tr>`;
+    const table =
+        '<table><thead><tr><th>Item</th><th>Answer</th></tr></thead>' +
+        `<tbody>${Array.from({ length: 60 }, (_, i) => row(i)).join('')}</tbody></table>`;
+    const title = '<p class="title"><strong>Table 2. Made-up Items</strong></p>';
+    for (const body of [title + table, `${title}<div class="table-contents">${table}</div>`]) {
+        const passages = chunkPublication(parse(page(TITLE, `<h2>Filing</h2><div class="table">${body}</div>`)));
+        assert.ok(passages.length > 2);
+        for (const { text } of passages) assert.ok(text.startsWith('Table 2. Made-up Items\nItem | Answer\n'), text);
+    }
+});
+
+test('a title without a table, and a paragraph that is no such title, stay paragraphs', () => {
+    const table = '<table><tr><td>A</td></tr></table>';
+    assert.equal(filing('<div class="table"><p class="title">Alone</p></div><p>Text.</p>'), 'Alone\n\nText.');
+    assert.equal(filing(`<div class="table"><p>Intro.</p>${table}</div>`), 'Intro.\n\nA');
+    assert.equal(filing(`<p class="title">Elsewhere</p>${table}`), 'Elsewhere\n\nA');
+});
 
 test('a footnote marker is kept apart from the text before it, unlike an ordinal', () => {
     const body =
