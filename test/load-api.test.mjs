@@ -1,9 +1,9 @@
 // The owner's routes' logic, with the jobs in memory and the run of them faked.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { listJobs, listPublications, removePublication, seeJobs, startJob } from '../lib/load-api.ts';
+import { listJobs, listPublications, removePublication, runJobs, seeJobs, startJob } from '../lib/load-api.ts';
 import { runWaiting } from '../lib/load-job.ts';
-import { createSession } from '../lib/session.ts';
+import { createRunToken, createSession, RUN_TOKEN_SECONDS } from '../lib/session.ts';
 import { fakeJobs } from './fixtures/fake-jobs.mjs';
 import { readFileSync } from 'node:fs';
 import catalog from '../catalog.json' with { type: 'json' };
@@ -25,7 +25,7 @@ const start = (publication, options) => request('POST', { body: JSON.stringify({
 const see = (ids, options) => request('POST', { body: JSON.stringify({ ids }), ...options });
 
 /** The routes over jobs in memory. `deferred` holds the tasks that were left for after the reply. */
-function fakeApi({ work = async () => {}, connect } = {}) {
+function fakeApi({ work = async () => false, connect } = {}) {
     const jobs = fakeJobs();
     const deferred = [];
     const logged = [];
@@ -263,4 +263,144 @@ test('an error is shown and logged without what it says, and a missing table say
             assert.doesNotMatch(error + fake.logged.join(), /made-up-(key|user|pass|host)/);
         }
     }
+});
+
+/** A request for a further run, as the app sends it to itself, unless another header is given. */
+const run = (authorization = `Bearer ${createRunToken(config)}`) =>
+    new Request(`${SITE}/api/jobs/run`, { method: 'POST', headers: authorization ? { authorization } : {} });
+
+/**
+ * The routes over runs that have time for one job each, where what the app sends itself reaches
+ * `runJobs`. `drain` does what was left for after each reply, as the host would with no page open.
+ */
+function chainedApi() {
+    const fixture = readFileSync(new URL('fixtures/publication.html', import.meta.url), 'utf8');
+    const stored = [];
+    const calls = [];
+    const fake = fakeApi();
+    const loader = {
+        jobs: fake.jobs,
+        catalog,
+        fetch: async (url) => new Response(fixture.replaceAll('999', url.split('/p').at(-1))),
+        embedder: { model: 'made-up-model', embedDocuments: async (texts) => texts.map(() => [0]) },
+        store: { replacePublication: async (passages) => void stored.push(passages[0].publication) },
+        claimWindowMs: 0
+    };
+    fake.api.connect = () => ({ jobs: fake.jobs, work: () => runWaiting(loader) });
+    fake.api.fetch = async (url, init) => {
+        calls.push({ url: String(url), init });
+        return runJobs(new Request(url, init), fake.api, fake.defer);
+    };
+    const drain = async () => {
+        while (fake.deferred.length) await fake.deferred.shift()();
+    };
+    return { ...fake, stored, calls, drain };
+}
+
+test('publications chosen together all load with no page open', async () => {
+    const chain = chainedApi();
+    const numbers = ['501', '502', '503', '504'];
+    // The page sends its requests and is closed: nothing lists the jobs after this
+    for (const number of numbers) await startJob(start(number), chain.api, chain.defer);
+    await chain.drain();
+
+    assert.deepEqual(chain.stored, numbers);
+    assert.deepEqual(
+        chain.jobs.rows.map(({ status }) => status),
+        ['done', 'done', 'done', 'done']
+    );
+    // One request between each run and the next, and none after the last
+    assert.equal(chain.calls.length, numbers.length - 1);
+    for (const { url, init } of chain.calls) {
+        assert.equal(url, `${SITE}/api/jobs/run`);
+        assert.equal(init.method, 'POST');
+        assert.equal(init.redirect, 'manual');
+        assert.match(init.headers.authorization, /^Bearer \d+\.[\w-]+$/);
+    }
+    assert.deepEqual(chain.logged, []);
+});
+
+test('a run that listing started hands the rest on too', async () => {
+    const chain = chainedApi();
+    for (const number of ['501', '502']) await chain.jobs.create(number);
+    await listJobs(request('GET'), chain.api, chain.defer);
+    await chain.drain();
+    assert.deepEqual(chain.stored, ['501', '502']);
+    assert.equal(chain.calls.length, 1);
+});
+
+test('when the next run can’t be asked for, the job waits and only the status is logged', async () => {
+    const cases = [
+        [async () => new Response('made-up-host', { status: 508 }), 'Could not hand the loads on (status 508)'],
+        [
+            async () => {
+                throw new Error('could not reach made-up-host');
+            },
+            'Could not hand the loads on (no reply)'
+        ]
+    ];
+    for (const [fetch, message] of cases) {
+        const chain = chainedApi();
+        chain.api.fetch = fetch;
+        for (const number of ['501', '502']) await startJob(start(number), chain.api, chain.defer);
+        // Only the first one's task: the second's would take the job that is left
+        await chain.deferred.shift()();
+        assert.deepEqual(chain.logged, [message]);
+        assert.equal(chain.jobs.rows[1].status, 'waiting');
+    }
+});
+
+test('only a fresh token that the app signed asks for a run', async () => {
+    const past = Date.now() - (RUN_TOKEN_SECONDS + 1) * 1000;
+    const token = createRunToken(config);
+    const refused = [
+        null,
+        token,
+        'Bearer forged',
+        `Bearer ${createRunToken(otherKey)}`,
+        `Bearer ${createRunToken(config, past)}`,
+        // A later end than was signed
+        `Bearer ${token.replace(/^\d+/, (expires) => Number(expires) + 1000)}`,
+        `Bearer ${token}.more`,
+        `Bearer ${createSession('made-up-owner', config)}`
+    ];
+    for (const authorization of refused) {
+        const fake = fakeApi();
+        const response = await runJobs(run(authorization), fake.api, fake.defer);
+        assert.equal(response.status, 401, String(authorization));
+        assert.equal(fake.connects, 0);
+        assert.equal(fake.deferred.length, 0);
+    }
+    // Nor does the owner's session cookie, so no page can ask for one
+    const fake = fakeApi();
+    assert.equal((await runJobs(request('POST'), fake.api, fake.defer)).status, 401);
+    // And a run token is no session
+    const listed = await listJobs(request('GET', { cookie: `session=${token}` }), fake.api, fake.defer);
+    assert.equal(listed.status, 401);
+});
+
+test('a run that is asked for is answered at once, with the work left for after', async () => {
+    let ran = 0;
+    const fake = fakeApi({
+        work: async () => {
+            ran++;
+            return false;
+        }
+    });
+    const response = await runJobs(run(), fake.api, fake.defer);
+    assert.equal(response.status, 202);
+    assert.equal(ran, 0);
+    await Promise.all(fake.deferred.map((task) => task()));
+    assert.equal(ran, 1);
+});
+
+test('a run can’t be asked for with sign-in or the embedding key not set up', async () => {
+    const off = fakeApi();
+    off.api.config = null;
+    assert.equal((await runJobs(run(), off.api, off.defer)).status, 404);
+    assert.equal(off.connects, 0);
+
+    const keyless = fakeApi({ work: null });
+    assert.equal((await runJobs(run(), keyless.api, keyless.defer)).status, 503);
+    assert.equal(keyless.deferred.length, 0);
 });

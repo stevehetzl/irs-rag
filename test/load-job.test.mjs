@@ -194,15 +194,36 @@ test('two runs at once take the jobs one after the other, in the order they were
     for (const number of ['501', '502']) assert.ok(stored.get(number).length);
 });
 
-test('a run that has gone on too long leaves the next job waiting', async () => {
+test('a run that has gone on too long leaves the next job waiting, and says so', async () => {
     const { loader, jobs } = fakeLoader({ claimWindowMs: 0 });
     await jobs.create('501');
     await jobs.create('502');
-    await runWaiting(loader);
+    assert.equal(await runWaiting(loader), true);
     assert.deepEqual(
         jobs.rows.map(({ status }) => status),
         ['done', 'waiting']
     );
+    // The next run takes the last one, so no further run is wanted
+    assert.equal(await runWaiting(loader), false);
+});
+
+test('a run wants no other when none waits, one runs elsewhere, or the jobs can’t be read', async () => {
+    const empty = fakeLoader({ claimWindowMs: 0 });
+    assert.equal(await runWaiting(empty.loader), false);
+
+    const busy = fakeLoader();
+    await busy.jobs.create('501');
+    await busy.jobs.create('502');
+    await busy.jobs.claim();
+    assert.equal(await runWaiting(busy.loader), false);
+
+    const broken = fakeLoader({ claimWindowMs: 0 });
+    await broken.jobs.create('501');
+    broken.jobs.list = async () => {
+        throw Object.assign(new Error('lost made-up-host'), { code: '08006' });
+    };
+    assert.equal(await runWaiting(broken.loader), false);
+    assert.deepEqual(broken.logged, ['Could not start a load job (08006)']);
 });
 
 test('a job with no update for 2 minutes counts as interrupted, and can be started again', async () => {

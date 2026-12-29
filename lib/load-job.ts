@@ -1,6 +1,6 @@
 import type { Embedder } from './embeddings.ts';
 import { ingest, type PassageStore, type Progress, type Source } from './ingest.ts';
-import { INTERRUPTED, type Job, type Jobs } from './job-store.ts';
+import { INTERRUPTED, isLeftWaiting, type Job, type Jobs } from './job-store.ts';
 
 /** The most passages embedded between two records of the progress. */
 export const BATCH_PASSAGES = 50;
@@ -76,19 +76,22 @@ export async function runJob(
 
 /**
  * Runs the waiting jobs, oldest first, until none is left, one is already running elsewhere, or it
- * is too late to start another. This never rejects.
+ * is too late to start another. True when it was too late and a job is left waiting, which takes
+ * another run. This never rejects.
  */
-export async function runWaiting(loader: Loader): Promise<void> {
+export async function runWaiting(loader: Loader): Promise<boolean> {
     const { jobs, log = console.error, claimWindowMs = CLAIM_WINDOW_MS } = loader;
     const started = Date.now();
     try {
         do {
             const job = await jobs.claim();
-            if (!job) return;
+            if (!job) return false;
             await runJob(job, loader);
         } while (Date.now() - started < claimWindowMs);
+        return isLeftWaiting(await jobs.list());
     } catch (error) {
         log(`Could not start a load job (${codeOf(error)})`);
+        return false;
     }
 }
 

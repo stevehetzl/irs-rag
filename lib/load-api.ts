@@ -1,19 +1,22 @@
 import type { AuthConfig } from './auth.ts';
 import type { Source } from './ingest.ts';
-import { LIST_LIMIT, type Jobs } from './job-store.ts';
+import { isLeftWaiting, LIST_LIMIT, type Jobs } from './job-store.ts';
 import type { LoadedPublication } from './library.ts';
-import { readSession } from './session.ts';
+import { createRunToken, isRunToken, readSession } from './session.ts';
 
 // The owner's routes for listing, loading and removing publications, and for what was seen of the loads.
 // Each function answers one route. The session is checked on every request, and the origin on those that
-// change something.
+// change something. The one exception is `runJobs`, which the app calls itself, with a signed token.
 
 export type LoadServices = {
     jobs: Jobs;
     /** The publications the database holds. */
     publications: () => Promise<LoadedPublication[]>;
-    /** Runs the waiting jobs (lib/load-job.ts), or null when a key that it needs is not set. */
-    work: (() => Promise<void>) | null;
+    /**
+     * Runs the waiting jobs (lib/load-job.ts), or null when a key that it needs is not set. True when
+     * a job is left waiting for another run.
+     */
+    work: (() => Promise<boolean>) | null;
 };
 
 export type LoadApi = {
@@ -23,8 +26,15 @@ export type LoadApi = {
     catalog: Source[];
     /** Gives the clients. Only called for a request that is allowed. */
     connect: () => LoadServices;
+    /** What the app calls itself with. */
+    fetch?: typeof globalThis.fetch;
     log?: (message: string) => void;
 };
+
+/** Where the app asks itself to go on with the waiting jobs. */
+export const RUN_PATH = '/api/jobs/run';
+/** The reply comes before the work, so it doesn't take long. */
+const HAND_ON_TIMEOUT_MS = 10_000;
 
 /** Runs a task after the response is sent. */
 export type Defer = (task: () => Promise<void>) => void;
@@ -55,14 +65,14 @@ export async function startJob(request: Request, api: LoadApi, defer: Defer): Pr
         const { jobs, work } = api.connect();
         if (!work) return reply(503, { error: NO_KEY });
         const job = await jobs.create(source.number);
-        defer(work);
+        defer(runThenHandOn(request, api, work));
         return reply(202, { job });
     });
 }
 
 /**
  * `GET /api/jobs`: the jobs, newest first. One that waits while none runs was left behind, by a run
- * that ran out of time or was cut off, so this also starts it.
+ * that was cut off or couldn't hand it on, so this also starts it.
  */
 export async function listJobs(request: Request, api: LoadApi, defer: Defer): Promise<Response> {
     const refused = refuse(request, api.config, false);
@@ -70,10 +80,24 @@ export async function listJobs(request: Request, api: LoadApi, defer: Defer): Pr
     return answer('Listing the loads', api, async () => {
         const { jobs, work } = api.connect();
         const list = await jobs.list();
-        const waiting = list.some(({ status }) => status === 'waiting');
-        const running = list.some(({ status }) => !['waiting', 'done', 'failed'].includes(status));
-        if (work && waiting && !running) defer(work);
+        if (work && isLeftWaiting(list)) defer(runThenHandOn(request, api, work));
         return reply(200, { jobs: list });
+    });
+}
+
+/**
+ * `POST /api/jobs/run`: a further run of the waiting jobs, which a run that has no time for all of
+ * them asks for, so that they go on with no page open. It answers at once.
+ */
+export async function runJobs(request: Request, api: LoadApi, defer: Defer): Promise<Response> {
+    if (!api.config) return reply(404, { error: 'Not found' });
+    const [scheme, token] = (request.headers.get('authorization') ?? '').split(' ');
+    if (scheme !== 'Bearer' || !token || !isRunToken(token, api.config)) return reply(401, { error: 'Not allowed.' });
+    return answer('Going on with the loads', api, async () => {
+        const { work } = api.connect();
+        if (!work) return reply(503, { error: NO_KEY });
+        defer(runThenHandOn(request, api, work));
+        return reply(202, {});
     });
 }
 
@@ -119,6 +143,35 @@ export async function removePublication(request: Request, number: string, api: L
         if (busy) return reply(409, { error: 'That publication is waiting or being loaded. Try again after.' });
         return reply(200, { removed });
     });
+}
+
+/**
+ * The task that runs the waiting jobs and, when some are left for another run, asks for one at the
+ * address that the request came to. A run is handed on only after it ran a job, so this ends with the
+ * queue. If it can't be, the jobs wait until they are next listed.
+ */
+function runThenHandOn(
+    request: Request,
+    { config, fetch = globalThis.fetch, log = console.error }: LoadApi,
+    work: () => Promise<boolean>
+): () => Promise<void> {
+    const url = new URL(RUN_PATH, request.url);
+    return async () => {
+        if (!(await work()) || !config) return;
+        try {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { authorization: `Bearer ${createRunToken(config)}` },
+                // The token goes nowhere else
+                redirect: 'manual',
+                signal: AbortSignal.timeout(HAND_ON_TIMEOUT_MS)
+            });
+            await response.body?.cancel();
+            if (!response.ok) log(`Could not hand the loads on (status ${response.status})`);
+        } catch {
+            log('Could not hand the loads on (no reply)');
+        }
+    };
 }
 
 /** The reply that refuses anyone but the owner, or null to go on. */
