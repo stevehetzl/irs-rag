@@ -33,7 +33,7 @@ const DROPPED = [
 const FOOTNOTE_MARKER = /^\[?\s*([\d*†‡]+(?:\s*,\s*[\d*†‡]+)*)\s*\]?$/;
 
 /** A table's number, such as "Table 10-3.", that starts a text and has its title right against it. */
-const UNSPACED_TABLE_NUMBER = /^Table \d+(?:[-–]\d+)*\.(?=\p{Lu})/u;
+const UNSPACED_TABLE_NUMBER = /^Table \d+(?:[-–]\d+)*\.(?=\p{Lu}|(?:19|20)\d\d(?!\d))/u;
 
 /** Elements that end the paragraph before them and their own. Lists and tables are read separately. */
 const BLOCKS = new Set(
