@@ -55,6 +55,27 @@ export function shownJobs(jobs: JobView[], loaded: { number: string; loadedAt: s
         .sort((a, b) => rank(a) - rank(b) || a.id - b.id);
 }
 
+/**
+ * What puts the loaded publications back to the original ones: the others to remove, and the missing
+ * ones to load. An original one that is loaded stays as it is.
+ */
+export function resetPlan(loaded: { number: string }[], originals: string[]): { remove: string[]; load: string[] } {
+    const numbers = loaded.map(({ number }) => number);
+    return {
+        remove: numbers.filter((number) => !originals.includes(number)),
+        load: originals.filter((number) => !numbers.includes(number))
+    };
+}
+
+/** What a reset is about to do, as "This removes 505 and 970, then loads 17." */
+export function resetSummary({ remove, load }: { remove: string[]; load: string[] }): string {
+    const names = new Intl.ListFormat('en-US');
+    const steps = [];
+    if (remove.length) steps.push(`removes ${names.format(remove)}`);
+    if (load.length) steps.push(`loads ${names.format(load)}`);
+    return `This ${steps.join(', then ')}.`;
+}
+
 /** The embedding's progress bar, or null when the job has recorded no count to show. */
 export function barOf({ status, done, total }: JobView): { done: number; total: number; label: string } | null {
     if ((status !== 'embedding' && status !== 'storing') || total <= 0) return null;

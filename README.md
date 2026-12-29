@@ -83,6 +83,10 @@ The home page lists the publications that the database holds and counts their pa
 at most once a minute. When it can't be read, it lists those of `publications.json` instead. So does
 the page that the build makes, as the build calls no database, until it is first made again.
 
+When the loaded publications aren't those of `publications.json`, the Documents page has a button to
+reset them: it removes the others and loads the missing ones. Those that are already loaded stay as
+they are.
+
 When a publication was loaded is in the column `loaded_at`. On a database set up before it, run
 `npm run db:setup` again: until then, and for what was loaded before, the time isn't shown.
 
