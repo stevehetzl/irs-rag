@@ -6,7 +6,7 @@
     --tint: #1a1a1e;
     --ink: #d4d4da;
     --strong: #ececf0;
-    --muted: #92929c;
+    --muted: #a2a2ab;
     --line: #232328;
     --field-line: #6c6c76;
     --action: #e4e4e8;
@@ -408,8 +408,8 @@ sup a {
 }
 
 sup a:hover {
-    background: var(--marker);
-    color: var(--strong);
+    background: var(--marker-line);
+    color: var(--on-action);
 }
 
 .library,
@@ -477,8 +477,8 @@ sup a:hover {
 
 /* The source whose citation was followed */
 .sources li:target .number {
-    background: var(--marker);
-    color: var(--strong);
+    background: var(--marker-line);
+    color: var(--on-action);
 }
 
 .sources li:focus {
