@@ -6,6 +6,7 @@ import type { Job, JobStatus } from './job-store.ts';
 export type JobView = Pick<Job, 'id' | 'publication' | 'status' | 'done' | 'total' | 'error'> & {
     createdAt: string;
     finishedAt: string | null;
+    seen: boolean;
 };
 
 const STAGES = [

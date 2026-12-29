@@ -5,6 +5,7 @@ import {
     FAILED_MESSAGE,
     SIGNED_OUT_MESSAGE,
     UNREACHABLE_MESSAGE,
+    markSeen,
     readJobs,
     readPublications,
     removeLoaded,
@@ -35,6 +36,14 @@ test('a load is posted and a removal deleted', async () => {
     assert.deepEqual(JSON.parse(calls[0].body), { publication: '501' });
     assert.equal(calls[1].method, 'DELETE');
     assert.equal(calls[1].path, '/api/publications/590-A');
+});
+
+test('the jobs that were seen are posted', async () => {
+    const { fetch, calls } = fakeFetch({});
+    assert.equal((await markSeen([3, 2], fetch)).ok, true);
+    assert.equal(calls[0].path, '/api/jobs/seen');
+    assert.equal(calls[0].method, 'POST');
+    assert.deepEqual(JSON.parse(calls[0].body), { ids: [3, 2] });
 });
 
 test('a failure says what the server said, or else something plain', async () => {

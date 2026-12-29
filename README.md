@@ -94,6 +94,7 @@ The page uses these routes:
 | `POST /api/jobs` with `{"publication": "501"}` | Makes a job to load it and answers at once, with `{"job": {...}}` |
 | `GET /api/jobs` | The latest 100 jobs, newest first, as `{"jobs": [...]}` |
 | `DELETE /api/publications/501` | Removes its passages, unless a job of it is unfinished (409) |
+| `POST /api/jobs/seen` with `{"ids": [1, 2]}` | Records that the owner saw that these jobs finished |
 
 A request that isn't the owner's gets 401, and a `POST` or `DELETE` must also carry this site's
 `Origin`, or gets 403.
@@ -107,6 +108,12 @@ counts as failed, as interrupted, and can be started again.
 The work goes on after the reply (`after()`, with `maxDuration` 300 in `app/api/jobs/route.ts`).
 One run starts no further job after its first minute. A job left waiting is started by the next
 `GET` or `POST` of `/api/jobs`.
+
+The owner also has a bell in the header of every page, with the number of finished loads not seen
+yet. It opens a drawer of the loads, and opening it marks them as seen in the database, for every
+device. A load that finishes while the app is open also shows a short message in a corner. The app
+reads the jobs every 2 seconds while one is unfinished, every 10 while only the drawer is open, else
+once a minute, and never while the tab is hidden (`lib/notice-view.ts`).
 
 These routes need `DATABASE_URL` with the schema applied, `VOYAGE_API_KEY`, and the sign-in set up.
 Until `npm run db:setup` has made the `load_jobs` table, they answer that it has to be run, and the

@@ -1,7 +1,7 @@
 import type { LoadedPublication } from './library.ts';
 import type { JobView } from './load-view.ts';
 
-// The owner's page's requests. Every failure is a reply, so none of these rejects.
+// The requests of the owner's page and notifications. Every failure is a reply, so none of these rejects.
 
 const TIMEOUT_MS = 30_000;
 
@@ -36,6 +36,11 @@ export function startLoad(number: string, fetchFn: typeof fetch = fetch): Promis
         body: JSON.stringify({ publication: number })
     };
     return call(fetchFn, '/api/jobs', init, () => true as const);
+}
+
+export function markSeen(ids: number[], fetchFn: typeof fetch = fetch): Promise<Reply<true>> {
+    const init = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids }) };
+    return call(fetchFn, '/api/jobs/seen', init, () => true as const);
 }
 
 export function removeLoaded(number: string, fetchFn: typeof fetch = fetch): Promise<Reply<true>> {

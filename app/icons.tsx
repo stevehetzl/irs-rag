@@ -1,5 +1,31 @@
+import type { ReactNode } from 'react';
+
 // Drawn here, so that no icon package is needed. Icons are decoration beside their own words, so
 // they're hidden from screen readers.
+
+function Icon({ children }: { children: ReactNode }) {
+    return (
+        <svg className="icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+            {children}
+        </svg>
+    );
+}
+
+export function BellIcon() {
+    return (
+        <Icon>
+            <path d="M7 23h18l-2.5-4v-6a6.5 6.5 0 0 0-13 0v6zM13 27a3 3 0 0 0 6 0M16 6.5V4" />
+        </Icon>
+    );
+}
+
+export function CloseIcon() {
+    return (
+        <Icon>
+            <path d="M9 9l14 14M23 9L9 23" />
+        </Icon>
+    );
+}
 
 export function GitHubIcon() {
     return (

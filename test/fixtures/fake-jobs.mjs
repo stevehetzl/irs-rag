@@ -51,6 +51,11 @@ export function fakeJobs() {
             const row = running(id);
             if (row) change(row, { status: error === null ? 'done' : 'failed', error, finishedAt: new Date(jobs.time) });
         },
+        async see(ids) {
+            for (const row of rows) {
+                if (ids.includes(row.id) && !UNFINISHED.includes(row.status)) row.seen = true;
+            }
+        },
         async remove(publication) {
             expire();
             const busy = rows.some((job) => job.publication === publication && UNFINISHED.includes(job.status));

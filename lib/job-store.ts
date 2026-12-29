@@ -44,6 +44,8 @@ export interface Jobs {
     touch(id: number): Promise<void>;
     /** Ends a running job: done with no error, else failed with it. */
     finish(id: number, error: string | null): Promise<void>;
+    /** Records that the owner has seen that these jobs finished. An unfinished one is left as it is. */
+    see(ids: number[]): Promise<void>;
     /** Removes a publication's passages, unless it has an unfinished job. */
     remove(publication: string): Promise<{ busy: boolean; removed: number }>;
 }
@@ -76,6 +78,8 @@ const TOUCH = `UPDATE load_jobs SET updated_at = now() WHERE id = $1 AND status 
 
 const FINISH = `UPDATE load_jobs SET status = $2, error = $3, updated_at = now(), finished_at = now()
     WHERE id = $1 AND status IN ${RUNNING}`;
+
+const SEE = `UPDATE load_jobs SET seen = true WHERE id = ANY($1::int[]) AND status IN ('done', 'failed')`;
 
 const REMOVE = `WITH active AS (
     SELECT 1 FROM load_jobs WHERE publication = $1 AND status NOT IN ('done', 'failed')
@@ -132,6 +136,9 @@ export function createJobs(db: Queryable): Jobs {
         },
         async finish(id, error) {
             await db.query(FINISH, [id, error === null ? 'done' : 'failed', error]);
+        },
+        async see(ids) {
+            await db.query(SEE, [ids]);
         },
         async remove(publication) {
             await expire();

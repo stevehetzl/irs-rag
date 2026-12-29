@@ -1,11 +1,12 @@
 import type { AuthConfig } from './auth.ts';
 import type { Source } from './ingest.ts';
-import type { Jobs } from './job-store.ts';
+import { LIST_LIMIT, type Jobs } from './job-store.ts';
 import type { LoadedPublication } from './library.ts';
 import { readSession } from './session.ts';
 
-// The owner's routes for listing, loading and removing publications. Each function answers one route. The
-// session is checked on every request, and the origin on those that change something.
+// The owner's routes for listing, loading and removing publications, and for what was seen of the loads.
+// Each function answers one route. The session is checked on every request, and the origin on those that
+// change something.
 
 export type LoadServices = {
     jobs: Jobs;
@@ -32,6 +33,8 @@ const NOT_LISTED = 'That publication is not on the list.';
 const NO_TABLE = 'The database is not set up for loading publications. Run npm run db:setup.';
 const NO_KEY = 'Loading is not set up: VOYAGE_API_KEY is missing.';
 const UNAVAILABLE = 'That could not be done right now. Please try again later.';
+/** The largest id that the database's column takes. */
+const MAX_ID = 2_147_483_647;
 
 /**
  * `POST /api/jobs` with `{"publication": "501"}`: makes a job that waits for its turn, and answers
@@ -71,6 +74,29 @@ export async function listJobs(request: Request, api: LoadApi, defer: Defer): Pr
         const running = list.some(({ status }) => !['waiting', 'done', 'failed'].includes(status));
         if (work && waiting && !running) defer(work);
         return reply(200, { jobs: list });
+    });
+}
+
+/**
+ * `POST /api/jobs/seen` with `{"ids": [1, 2]}`: records that the owner saw that these jobs finished,
+ * so that no device counts them as new.
+ */
+export async function seeJobs(request: Request, api: LoadApi): Promise<Response> {
+    const refused = refuse(request, api.config, true);
+    if (refused) return refused;
+    let ids: unknown;
+    try {
+        ids = ((await request.json()) as { ids?: unknown } | null)?.ids;
+    } catch {
+        ids = null;
+    }
+    const isId = (id: unknown) => Number.isInteger(id) && (id as number) > 0 && (id as number) <= MAX_ID;
+    if (!Array.isArray(ids) || !ids.length || ids.length > LIST_LIMIT || !ids.every(isId)) {
+        return reply(400, { error: 'Send JSON like {"ids": [1, 2]}.' });
+    }
+    return answer('Marking the loads as seen', api, async () => {
+        await api.connect().jobs.see(ids as number[]);
+        return reply(200, {});
     });
 }
 
