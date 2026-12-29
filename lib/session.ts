@@ -38,6 +38,25 @@ export function readSession(
     }
 }
 
+/** How long a token that asks for a run of the load jobs is good for. */
+export const RUN_TOKEN_SECONDS = 60;
+
+/**
+ * A token by which the app asks itself for a run of the load jobs, as `<when it ends>.<HMAC-SHA256>`.
+ * It is signed with the sessions' key but is no session, and a session is not one.
+ */
+export function createRunToken(key: SessionKey, now: number = Date.now()): string {
+    const expires = now + RUN_TOKEN_SECONDS * 1000;
+    return `${expires}.${signRun(String(expires), key)}`;
+}
+
+/** Whether a string is a run token that is signed with the key and has not ended. */
+export function isRunToken(token: string, key: SessionKey, now: number = Date.now()): boolean {
+    const [expires, signature, ...rest] = token.split('.');
+    if (!expires || !signature || rest.length || !sameText(signature, signRun(expires, key))) return false;
+    return now < Number(expires);
+}
+
 /** The value of the first cookie of that name in a `Cookie` header, or null. */
 export function readCookie(header: string | null, name: string): string | null {
     for (const part of header?.split(';') ?? []) {
@@ -61,6 +80,11 @@ export function setCookie(
 export function sameText(a: string, b: string): boolean {
     const [left, right] = [Buffer.from(a), Buffer.from(b)];
     return left.length === right.length && timingSafeEqual(left, right);
+}
+
+/** The colon keeps this apart from a session's signature, as base64url has none. */
+function signRun(expires: string, key: SessionKey): string {
+    return sign(`run-jobs:${expires}`, key.sessionSecret);
 }
 
 function sign(payload: string, secret: string): string {

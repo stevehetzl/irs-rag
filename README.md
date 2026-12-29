@@ -95,6 +95,7 @@ The page uses these routes:
 | `GET /api/jobs` | The latest 100 jobs, newest first, as `{"jobs": [...]}` |
 | `DELETE /api/publications/501` | Removes its passages, unless a job of it is unfinished (409) |
 | `POST /api/jobs/seen` with `{"ids": [1, 2]}` | Records that the owner saw that these jobs finished |
+| `POST /api/jobs/run` | Goes on with the waiting jobs. Only the app calls it (below) |
 
 A request that isn't the owner's gets 401, and a `POST` or `DELETE` must also carry this site's
 `Origin`, or gets 403.
@@ -106,8 +107,12 @@ in order, which the database's indexes make sure of. A running job with no updat
 counts as failed, as interrupted, and can be started again.
 
 The work goes on after the reply (`after()`, with `maxDuration` 300 in `app/api/jobs/route.ts`).
-One run starts no further job after its first minute. A job left waiting is started by the next
-`GET` or `POST` of `/api/jobs`.
+One run starts no further job after its first minute. When that leaves jobs waiting, it asks for
+another run with a `POST` of `/api/jobs/run` on the same address, so they are loaded with no page
+open. That request carries a token signed with `SESSION_SECRET` that is good for a minute, and the
+server has to be able to reach the address that its own requests come to. If the request fails, or a
+run is cut off before it can make it, a job left waiting is started by the next `GET` or `POST` of
+`/api/jobs`.
 
 The owner also has a bell in the header of every page, with the number of finished loads not seen
 yet. It opens a drawer of the loads, and opening it marks them as seen in the database, for every

@@ -30,6 +30,12 @@ export const INTERRUPTED = 'The load was interrupted. Start it again.';
 /** The most jobs that are listed. */
 export const LIST_LIMIT = 100;
 
+/** Whether a job waits while none runs, so that it stays so unless a run is started for it. */
+export function isLeftWaiting(list: Job[]): boolean {
+    const waiting = list.some(({ status }) => status === 'waiting');
+    return waiting && !list.some(({ status }) => !['waiting', 'done', 'failed'].includes(status));
+}
+
 /** What running and managing jobs needs of where they are kept, so that tests can pass a fake. */
 export interface Jobs {
     /** A new waiting job, or the publication's unfinished one if it has one. */

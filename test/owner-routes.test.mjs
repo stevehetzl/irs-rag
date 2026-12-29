@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
 import { GET, POST, maxDuration, runtime } from '../app/api/jobs/route.ts';
+import { POST as RUN, maxDuration as runDuration, runtime as runRuntime } from '../app/api/jobs/run/route.ts';
 import { POST as SEEN } from '../app/api/jobs/seen/route.ts';
 import { DELETE } from '../app/api/publications/[number]/route.ts';
 import { readAuthConfig } from '../lib/auth.ts';
@@ -49,6 +50,17 @@ const ROUTES = [
 test('the jobs route runs on Node, with 300 seconds for the work after a reply', () => {
     assert.equal(runtime, 'nodejs');
     assert.equal(maxDuration, 300);
+});
+
+test('the route for a further run has the same time, and is not for a browser', async (t) => {
+    assert.equal(runRuntime, 'nodejs');
+    assert.equal(runDuration, 300);
+    const query = t.mock.method(pg.Pool.prototype, 'query', async () => assert.fail('the database was queried'));
+    for (const cookie of [undefined, owner]) {
+        const request = new Request('https://example.com/api/jobs/run', { method: 'POST', headers: headers(cookie) });
+        assert.equal((await RUN(request)).status, 401);
+    }
+    assert.equal(query.mock.callCount(), 0);
 });
 
 test('every route refuses a visitor and a forged session, without touching the database', async (t) => {
