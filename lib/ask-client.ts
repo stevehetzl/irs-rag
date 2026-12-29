@@ -19,14 +19,18 @@ export async function sendQuestion(
     fetchFn: typeof fetch = fetch,
     cancel?: AbortSignal
 ): Promise<Outcome> {
-    const timeout = AbortSignal.timeout(TIMEOUT_MS);
+    // Not `AbortSignal.any`, which browsers from before 2024 may lack
+    const stop = new AbortController();
+    for (const signal of [AbortSignal.timeout(TIMEOUT_MS), cancel]) {
+        signal?.addEventListener('abort', () => stop.abort(), { once: true });
+    }
     let response: Response;
     try {
         response = await fetchFn('/api/ask', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ question }),
-            signal: cancel ? AbortSignal.any([cancel, timeout]) : timeout
+            signal: stop.signal
         });
     } catch {
         return { kind: 'error', message: UNREACHABLE_MESSAGE };
