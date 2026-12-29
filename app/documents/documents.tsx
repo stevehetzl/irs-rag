@@ -11,21 +11,12 @@ import {
     type LoadedView
 } from '../../lib/documents-client.ts';
 import { createPoller, type Poller } from '../../lib/job-poller.ts';
-import {
-    announcement,
-    barOf,
-    filterCatalog,
-    isActive,
-    shownJobs,
-    stagesOf,
-    timeTaken,
-    type JobView
-} from '../../lib/load-view.ts';
+import { announcement, filterCatalog, isActive, shownJobs, type JobView } from '../../lib/load-view.ts';
 import Cover from '../cover.tsx';
+import { useNotifications } from '../notifications.tsx';
+import Progress from '../progress.tsx';
 
 type Entry = { number: string; title: string; url: string };
-
-const STAGE_STATES = { done: 'done', current: 'in progress', todo: 'not started' };
 
 /** The loads under way, the loaded publications and the publications that can be added. */
 export default function Documents({ catalog }: { catalog: Entry[] }) {
@@ -41,6 +32,7 @@ export default function Documents({ catalog }: { catalog: Entry[] }) {
     /** The number of the publication whose removal is being asked about. */
     const [confirming, setConfirming] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
+    const { loadStarted, retried } = useNotifications();
 
     const poller = useRef<Poller>(null);
     const seenJobs = useRef<JobView[] | null>(null);
@@ -98,6 +90,11 @@ export default function Documents({ catalog }: { catalog: Entry[] }) {
         };
     }, [read]);
 
+    // A load that the notifications drawer started
+    useEffect(() => {
+        if (retried) poller.current?.poke();
+    }, [retried]);
+
     useEffect(() => {
         if (confirming) keepButton.current?.focus();
     }, [confirming]);
@@ -136,6 +133,7 @@ export default function Documents({ catalog }: { catalog: Entry[] }) {
                     return;
                 }
                 setChosen((before) => before.filter((other) => other !== number));
+                loadStarted();
             }
         });
     }
@@ -360,38 +358,6 @@ export default function Documents({ catalog }: { catalog: Entry[] }) {
                 </section>
             </aside>
         </div>
-    );
-}
-
-/** The stages of an unfinished load, the embedding's bar and the time it has taken. */
-function Progress({ job, now }: { job: JobView; now: number }) {
-    const bar = barOf(job);
-    return (
-        <>
-            <ol className="stages" aria-label={`Stages of Publication ${job.publication}`}>
-                {stagesOf(job.status).map(({ name, state }) => (
-                    <li key={name} className={state} aria-current={state === 'current' ? 'step' : undefined}>
-                        {name}
-                        <span className="visually-hidden">, {STAGE_STATES[state]}</span>
-                    </li>
-                ))}
-            </ol>
-            {bar && (
-                <>
-                    <progress
-                        max={bar.total}
-                        value={bar.done}
-                        aria-label={`Embedding Publication ${job.publication}`}
-                        aria-valuetext={bar.label}
-                    />
-                    <p className="count">{bar.label}</p>
-                </>
-            )}
-            <p className="notice">
-                {job.status === 'waiting' && 'Waiting for its turn · '}
-                {timeTaken(job, now)} since you asked
-            </p>
-        </>
     );
 }
 

@@ -1,7 +1,7 @@
 // The owner's routes' logic, with the jobs in memory and the run of them faked.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { listJobs, listPublications, removePublication, startJob } from '../lib/load-api.ts';
+import { listJobs, listPublications, removePublication, seeJobs, startJob } from '../lib/load-api.ts';
 import { runWaiting } from '../lib/load-job.ts';
 import { createSession } from '../lib/session.ts';
 import { fakeJobs } from './fixtures/fake-jobs.mjs';
@@ -21,6 +21,8 @@ function request(method, { cookie = owner, origin = SITE, body } = {}) {
 }
 
 const start = (publication, options) => request('POST', { body: JSON.stringify({ publication }), ...options });
+
+const see = (ids, options) => request('POST', { body: JSON.stringify({ ids }), ...options });
 
 /** The routes over jobs in memory. `deferred` holds the tasks that were left for after the reply. */
 function fakeApi({ work = async () => {}, connect } = {}) {
@@ -54,7 +56,8 @@ const ROUTES = {
     'start a job': ({ api, defer }, options) => startJob(start('501', options), api, defer),
     'list the jobs': ({ api, defer }, options) => listJobs(request('GET', options), api, defer),
     'remove a publication': ({ api }, options) => removePublication(request('DELETE', options), '501', api),
-    'list the publications': ({ api }, options) => listPublications(request('GET', options), api)
+    'list the publications': ({ api }, options) => listPublications(request('GET', options), api),
+    'mark jobs as seen': ({ api }, options) => seeJobs(see([1], options), api)
 };
 
 const otherKey = { ...config, sessionSecret: 'another-secret-of-32-characters-or-more' };
@@ -80,7 +83,7 @@ test('every route refuses a visitor and a forged session, before connecting', as
 });
 
 test('a route that changes something refuses a request from another origin, or with none', async () => {
-    for (const name of ['start a job', 'remove a publication']) {
+    for (const name of ['start a job', 'remove a publication', 'mark jobs as seen']) {
         for (const origin of [null, 'null', 'https://example.org', 'https://example.com.example.org']) {
             const fake = fakeApi();
             const response = await ROUTES[name](fake, { origin });
@@ -199,6 +202,34 @@ test('a publication is removed, unless it is waiting or being loaded', async () 
     await fake.jobs.create('501');
     const busy = await removePublication(request('DELETE'), '501', fake.api);
     assert.equal(busy.status, 409);
+});
+
+test('finished jobs are marked as seen, and stay so in the list', async () => {
+    const fake = fakeApi();
+    await fake.jobs.create('501');
+    await fake.jobs.claim();
+    await fake.jobs.finish(1, null);
+    await fake.jobs.create('502');
+
+    const response = await seeJobs(see([1, 2]), fake.api);
+    assert.equal(response.status, 200);
+    const { jobs } = await (await listJobs(request('GET'), fake.api, fake.defer)).json();
+    assert.deepEqual(
+        jobs.map(({ publication, seen }) => `${publication} ${seen}`),
+        ['502 false', '501 true']
+    );
+});
+
+test('what is not a list of ids is refused before connecting', async () => {
+    const tooMany = Array.from({ length: 101 }, (_, index) => index + 1);
+    for (const ids of [undefined, null, 1, [], ['1'], [0], [1.5], [-1], [2 ** 31], [1, null], tooMany]) {
+        const fake = fakeApi();
+        assert.equal((await seeJobs(see(ids), fake.api)).status, 400, JSON.stringify(ids));
+        assert.equal(fake.connects, 0);
+    }
+    const fake = fakeApi();
+    assert.equal((await seeJobs(request('POST', { body: 'nonsense' }), fake.api)).status, 400);
+    assert.equal(fake.connects, 0);
 });
 
 test('with no key to embed with, a start says so and makes no job', async () => {

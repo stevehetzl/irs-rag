@@ -116,6 +116,14 @@ test('progress, a sign of life and an end change only a running job', async () =
     assert.equal(await createJobs(fakeClient()).progress(7, 'storing', 1, 1), false);
 });
 
+test('only finished jobs are marked as seen', async () => {
+    const client = fakeClient();
+    await createJobs(client).see([7, 8]);
+    const [see] = client.queries;
+    assert.match(see.text, /SET seen = true WHERE id = ANY\(\$1::int\[\]\) AND status IN \('done', 'failed'\)/);
+    assert.deepEqual(see.values, [[7, 8]]);
+});
+
 test('a publication’s passages are removed in one statement that checks for a job of it', async () => {
     const client = fakeClient({ rows: [{ busy: false, removed: 12 }] });
     assert.deepEqual(await createJobs(client).remove('501'), { busy: false, removed: 12 });

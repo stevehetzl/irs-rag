@@ -57,6 +57,22 @@ export function AnswerIcon() {
     );
 }
 
+export function BellIcon() {
+    return (
+        <Icon>
+            <path d="M7 23h18l-2.5-4v-6a6.5 6.5 0 0 0-13 0v6zM13 27a3 3 0 0 0 6 0M16 6.5V4" />
+        </Icon>
+    );
+}
+
+export function CloseIcon() {
+    return (
+        <Icon>
+            <path d="M9 9l14 14M23 9L9 23" />
+        </Icon>
+    );
+}
+
 export function GitHubIcon() {
     return (
         <svg viewBox="0 0 16 16" width="18" height="18" fill="currentColor" aria-hidden="true">

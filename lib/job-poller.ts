@@ -57,3 +57,69 @@ export function createPoller({ read, hidden, delayMs = POLL_MS }: PollerOptions)
         }
     };
 }
+
+export type WatcherOptions = {
+    /** Reads the jobs and shows them. */
+    read: () => Promise<void>;
+    /** How long after the last reading the next one is due, which can change at any time. */
+    delay: () => number;
+    /** Whether the tab is hidden. */
+    hidden: () => boolean;
+};
+
+export type Watcher = {
+    /** Reads now, or once the read that is under way ends. Does nothing while the tab is hidden. */
+    poke(): void;
+    /** To be called when the delay may have changed, or the tab was hidden or shown. */
+    replan(): void;
+    stop(): void;
+};
+
+/**
+ * Reads again and again for as long as the app is open, and not while the tab is hidden. Unlike a
+ * poller, showing the tab reads at once only when a reading is due.
+ */
+export function createWatcher({ read, delay, hidden }: WatcherOptions): Watcher {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let reading = false;
+    let again = false;
+    let stopped = false;
+    /** When the last reading ended. */
+    let last: number | null = null;
+
+    function replan(): void {
+        clearTimeout(timer);
+        // A reading that is under way plans the next one as it ends
+        if (stopped || hidden() || reading) return;
+        const wait = last === null ? 0 : Math.max(0, last + delay() - Date.now());
+        timer = setTimeout(() => void poll(), wait);
+    }
+
+    async function poll(): Promise<void> {
+        clearTimeout(timer);
+        if (stopped || hidden()) return;
+        if (reading) {
+            again = true;
+            return;
+        }
+        reading = true;
+        again = false;
+        try {
+            await read();
+        } finally {
+            reading = false;
+            last = Date.now();
+        }
+        if (again) await poll();
+        else replan();
+    }
+
+    return {
+        poke: () => void poll(),
+        replan,
+        stop() {
+            stopped = true;
+            clearTimeout(timer);
+        }
+    };
+}

@@ -7,6 +7,7 @@ import catalog from '@/catalog.json';
 import site from '@/site.json';
 import { readAuthConfig } from '../../lib/auth.ts';
 import { readSession } from '../../lib/session.ts';
+import { Bell } from '../notifications.tsx';
 import OwnerSignIn from '../owner-sign-in.tsx';
 import Documents from './documents.tsx';
 
@@ -30,6 +31,7 @@ export default async function DocumentsPage() {
                                 <Image src="/icon.svg" alt="" width={32} height={32} />
                                 <Link href="/">{site.name}</Link>
                             </p>
+                            <Bell />
                         </div>
                         <h1>Documents</h1>
                         <p className="lede">The publications that the answers come from.</p>

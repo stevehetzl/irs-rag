@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
 import { GET, POST, maxDuration, runtime } from '../app/api/jobs/route.ts';
+import { POST as SEEN } from '../app/api/jobs/seen/route.ts';
 import { DELETE } from '../app/api/publications/[number]/route.ts';
 import { readAuthConfig } from '../lib/auth.ts';
 import { createSession } from '../lib/session.ts';
@@ -34,7 +35,15 @@ const ROUTES = [
     (cookie) =>
         DELETE(new Request('https://example.com/api/publications/501', { method: 'DELETE', headers: headers(cookie) }), {
             params: Promise.resolve({ number: '501' })
-        })
+        }),
+    (cookie) =>
+        SEEN(
+            new Request('https://example.com/api/jobs/seen', {
+                method: 'POST',
+                headers: headers(cookie),
+                body: '{"ids":[1]}'
+            })
+        )
 ];
 
 test('the jobs route runs on Node, with 300 seconds for the work after a reply', () => {

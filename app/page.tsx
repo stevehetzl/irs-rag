@@ -13,6 +13,7 @@ import { DEFAULT_SEARCH_LIMIT } from '../lib/store.ts';
 import AskForm from './ask-form.tsx';
 import Cover from './cover.tsx';
 import { AnswerIcon, GitHubIcon, IndexIcon, SearchIcon, SplitIcon } from './icons.tsx';
+import { Bell } from './notifications.tsx';
 import OwnerSignIn from './owner-sign-in.tsx';
 
 const REPO = 'https://github.com/stevehetzl/irs-rag';
@@ -35,10 +36,13 @@ export default async function Home() {
                                 <Image src="/icon.svg" alt="" width={32} height={32} />
                                 {site.name}
                             </p>
-                            <a className="code" href={REPO}>
-                                <GitHubIcon />
-                                Code on GitHub
-                            </a>
+                            <div className="masthead-end">
+                                <a className="code" href={REPO}>
+                                    <GitHubIcon />
+                                    Code on GitHub
+                                </a>
+                                <Bell />
+                            </div>
                         </div>
                         <h1>Ask the IRS publications a tax question</h1>
                         <p className="lede">
