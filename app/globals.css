@@ -280,7 +280,7 @@ button[aria-disabled='true'] {
     background: var(--action-hover);
 }
 
-.actions {
+.ask-buttons {
     display: flex;
     flex: none;
     gap: 0.5rem;

@@ -96,7 +96,7 @@ export default function AskForm({ maxLength, library }: { maxLength: number; lib
                         <p id="notice" className="notice">
                             Not tax advice. Leave out personal details, such as Social Security numbers.
                         </p>
-                        <div className="actions">
+                        <div className="ask-buttons">
                             {!waiting && (question || state.kind !== 'idle') && (
                                 <button type="button" className="quiet" onClick={clear}>
                                     Clear
