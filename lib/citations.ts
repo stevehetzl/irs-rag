@@ -36,6 +36,11 @@ export function numberCitations(
     return { parts: citedParts, sources: [...numbered.values()] };
 }
 
+/** A source's date, as it is shown. A revision date is never shown as a tax year. */
+export function dateLabel({ taxYear, revision }: Pick<AnswerSource, 'taxYear' | 'revision'>): string {
+    return revision ? `Revised ${revision}` : `Tax year ${taxYear}`;
+}
+
 /** The address to link to, if it is a page on https://www.irs.gov/, and otherwise null. */
 export function irsUrl(url: string): string | null {
     try {

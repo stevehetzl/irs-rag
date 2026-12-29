@@ -3,7 +3,7 @@
 import { Fragment, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { answerBlocks, type AnswerBlock, type Inline } from '../lib/answer-blocks.ts';
 import { sendQuestion, type Outcome } from '../lib/ask-client.ts';
-import { irsUrl, numberCitations, type NumberedSource } from '../lib/citations.ts';
+import { dateLabel, irsUrl, numberCitations, type NumberedSource } from '../lib/citations.ts';
 
 const EXAMPLES = [
     'Who can I claim as a dependent?',
@@ -167,7 +167,8 @@ function Sources({ sources }: { sources: NumberedSource[] }) {
         <section aria-labelledby="sources-heading">
             <h2 id="sources-heading">Sources</h2>
             <ol className="sources">
-                {sources.map(({ id, number, publication, title, taxYear, headings, url, text }) => {
+                {sources.map((source) => {
+                    const { id, number, publication, title, headings, url, text } = source;
                     const link = irsUrl(url);
                     return (
                         // Focusable, so that following a citation moves the focus here
@@ -178,7 +179,7 @@ function Sources({ sources }: { sources: NumberedSource[] }) {
                             <div>
                                 <h3>{headings.at(-1) ?? title}</h3>
                                 <p className="notice">
-                                    Publication {publication}, tax year {taxYear}
+                                    Publication {publication}, {dateLabel(source).toLowerCase()}
                                 </p>
                                 <details>
                                     <summary>Read the passage</summary>

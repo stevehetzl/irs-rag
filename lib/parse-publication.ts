@@ -53,8 +53,12 @@ export function parsePublication(html: string, number: string, url: string): Pub
         .map((element) => titlePattern.exec(flatten($, element).replace(/\s*\|\s*Internal Revenue Service$/i, '')));
     const title = names.find((match) => match?.[2])?.[2];
     if (!title) throw new Error(`No title found for Publication ${number} at ${url}`);
-    const year = names.find((match) => /^\d{4}$/.test(match?.[1] ?? ''))?.[1];
-    if (!year) throw new Error(`No tax year found for Publication ${number} at ${url}`);
+    // In brackets after the number: a tax year, "(2025)", or else a revision date, "(12/2025)"
+    const dates = names.map((match) => match?.[1] ?? '');
+    const year = dates.find((date) => /^\d{4}$/.test(date));
+    const revision = dates.find((date) => /^(0[1-9]|1[0-2])\/\d{4}$/.test(date));
+    const dating = year ? { taxYear: Number(year) } : revision ? { revision } : undefined;
+    if (!dating) throw new Error(`No tax year or revision date found for Publication ${number} at ${url}`);
 
     $(DROPPED).remove();
     const main = $('main, [role="main"]').first();
@@ -94,7 +98,7 @@ export function parsePublication(html: string, number: string, url: string): Pub
     return {
         number,
         title,
-        taxYear: Number(year),
+        ...dating,
         sections: noted.sections,
         ...(noted.notes.length > 0 && { lookupNotes: noted.notes })
     };

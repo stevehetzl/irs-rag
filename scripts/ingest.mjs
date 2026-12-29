@@ -56,8 +56,9 @@ async function loadAll(chosen, load) {
 function report(outcome) {
     const name = `Publication ${outcome.number}`;
     if (outcome.ok) {
-        const { title, taxYear, sections, passages, lookupNotes = [] } = outcome;
-        console.log(`${name}: ${title} (tax year ${taxYear}), ${sections} sections, ${passages} passages`);
+        const { title, taxYear, revision, sections, passages, lookupNotes = [] } = outcome;
+        const date = revision ? `revised ${revision}` : `tax year ${taxYear}`;
+        console.log(`${name}: ${title} (${date}), ${sections} sections, ${passages} passages`);
         for (const note of lookupNotes) console.log(`  Lookup table: ${note}`);
     } else {
         console.error(`${name} failed: ${outcome.error}`);

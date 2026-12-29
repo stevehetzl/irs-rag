@@ -1,4 +1,4 @@
-import type { Passage } from './chunk.ts';
+import { datingOf, type Passage } from './chunk.ts';
 
 /** How many passages a search returns unless told otherwise. */
 export const DEFAULT_SEARCH_LIMIT = 8;
@@ -24,7 +24,9 @@ type Row = {
     id: string;
     publication: string;
     title: string;
-    tax_year: number;
+    /** Null for a publication with a revision date instead. */
+    tax_year: number | null;
+    revision: string | null;
     headings: string[];
     url: string;
     position: number;
@@ -62,13 +64,15 @@ export async function replacePublication(
         for (const [index, passage] of passages.entries()) {
             await client.query(
                 `INSERT INTO passages
-                    (id, publication, title, tax_year, headings, url, position, text, embedding_model, embedding)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::vector)`,
+                    (id, publication, title, tax_year, revision, headings, url, position, text,
+                    embedding_model, embedding)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::vector)`,
                 [
                     passage.id,
                     passage.publication,
                     passage.title,
-                    passage.taxYear,
+                    passage.taxYear ?? null,
+                    passage.revision ?? null,
                     passage.headings,
                     passage.url,
                     passage.position,
@@ -100,7 +104,7 @@ export async function searchPassages(
     limit: number = DEFAULT_SEARCH_LIMIT
 ): Promise<Match[]> {
     const { rows } = await db.query(
-        `SELECT id, publication, title, tax_year, headings, url, position, text,
+        `SELECT id, publication, title, tax_year, revision, headings, url, position, text,
             1 - (embedding <=> $1::vector) AS similarity
         FROM passages
         WHERE embedding_model = $2
@@ -113,7 +117,7 @@ export async function searchPassages(
             id: row.id,
             publication: row.publication,
             title: row.title,
-            taxYear: row.tax_year,
+            ...datingOf(row.tax_year === null ? { revision: row.revision as string } : { taxYear: row.tax_year }),
             headings: row.headings,
             url: row.url,
             position: row.position,

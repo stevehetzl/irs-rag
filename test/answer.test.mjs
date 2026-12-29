@@ -102,6 +102,25 @@ test('the system prompt asks for plain text, without Markdown', async () => {
     assert.match(system, /lines that each start with a hyphen and a space/);
 });
 
+test('a passage with a revision date is never given a tax year', async () => {
+    const revised = { ...passage(0), revision: '12/2025' };
+    delete revised.taxYear;
+    const client = fakeClient([text('You must file.', citation(0))]);
+    const answer = await writeAnswer(client, 'Must I file?', [revised]);
+
+    const [{ system, messages }] = client.requests;
+    assert.deepEqual(JSON.parse(messages[0].content[0].context), {
+        publication: '999',
+        title: 'A made-up publication',
+        revisionDate: '12/2025',
+        headings: ['Made-up chapter', 'Filing']
+    });
+    assert.match(system, /never call it, or its year, a tax year/);
+    const expected = { ...revised };
+    delete expected.position;
+    assert.deepEqual(answer.sources, [expected]);
+});
+
 test('an answer citing two passages lists both as sources',async () => {
     const client = fakeClient([
         thinking,

@@ -34,22 +34,31 @@ export type Table = {
     noteLines?: number;
 };
 
-export type Publication = {
+/**
+ * How a publication is dated: by its tax year, or else by its revision date, as "12/2025". A
+ * revision date is not a tax year: a publication revised in 2025 may be for returns of later years.
+ */
+export type Dating = { taxYear: number; revision?: never } | { revision: string; taxYear?: never };
+
+/** Only the date of something dated, with no key for the one it does not have. */
+export function datingOf(dated: Dating): Dating {
+    return dated.taxYear === undefined ? { revision: dated.revision } : { taxYear: dated.taxYear };
+}
+
+export type Publication = Dating & {
     /** For example "501". */
     number: string;
     title: string;
-    taxYear: number;
     sections: Section[];
     /** The notes added to its lookup tables (lib/lookup-table.ts). */
     lookupNotes?: string[];
 };
 
-export type Passage = {
+export type Passage = Dating & {
     id: string;
     /** The publication's number. */
     publication: string;
     title: string;
-    taxYear: number;
     headings: string[];
     url: string;
     /** From 0, across the whole publication. */
@@ -59,16 +68,19 @@ export type Passage = {
 
 /** Splits each section into passages. A passage never crosses a section boundary. */
 export function chunkPublication(publication: Publication): Passage[] {
-    const { number, title, taxYear, sections } = publication;
+    const { number, title, sections } = publication;
+    const dating = datingOf(publication);
+    // "12/2025" as "rev2025-12", which cannot be taken for a tax year
+    const date = dating.taxYear ?? `rev${dating.revision.split('/').reverse().join('-')}`;
     const passages: Passage[] = [];
     for (const { headings, url, text, tables } of sections) {
         for (const passageText of splitText(text, tables)) {
             const position = passages.length;
             passages.push({
-                id: `p${number}-${taxYear}-${position}`,
+                ...dating,
+                id: `p${number}-${date}-${position}`,
                 publication: number,
                 title,
-                taxYear,
                 headings,
                 url,
                 position,
