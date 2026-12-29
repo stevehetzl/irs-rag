@@ -19,7 +19,9 @@ In your answer:
 - Some figures are in a lookup table, with a row for each range of amounts. If the passages show the table but not the row the question needs, say that the figure is in that table, name it and cite it.
 - If the passages don't answer the question, say so plainly and don't guess.
 - Be concise and use plain language.
-- Write plain text, because the answer is shown exactly as you write it: no Markdown headings, emphasis, tables or links. For a list, short lines starting with a hyphen are fine.`;
+- Start with the direct answer, in one or two sentences on their own.
+- Then give the details that matter, in short sections when there is more than one kind. A section is a short title on its own line, ending with a colon, and then lines that each start with a hyphen and a space. Where it helps, start a line with a label of a few words and a colon.
+- Write plain text: no Markdown headings, emphasis, tables or links.`;
 
 /** What these functions need of an Anthropic client, so that tests can pass a fake. */
 export interface AnswerClient {
