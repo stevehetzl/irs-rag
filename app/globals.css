@@ -1,43 +1,43 @@
-/* Ledger-paper greens, with the highlighted line of the logo as the one other colour */
+/* Neutral greys, as on the owner's other sites, with the highlighted line of the logo as the one colour */
 :root {
     color-scheme: light dark;
-    --page: #edf3ee;
-    --band: #14432f;
-    --on-band: #f1f7f3;
-    --on-band-muted: #b5cfc1;
+    --page: #f2f2f4;
+    --band: #1c1c1e;
+    --band-glow: #3c3c43;
+    --on-band: #f5f5f7;
+    --on-band-muted: #b9b9c0;
     --surface: #fff;
-    --tint: #f3f8f4;
-    --ink: #17211c;
-    --muted: #54645b;
-    --line: #cbd9cf;
-    --field-line: #7b8f84;
-    --action: #17603f;
-    --action-hover: #0f4a30;
+    --tint: #f7f7f8;
+    --ink: #1f1f21;
+    --muted: #5f5f66;
+    --line: #dcdce0;
+    --field-line: #85858d;
+    --action: #1f1f21;
+    --action-hover: #3f3f45;
     --on-action: #fff;
     /* Marks what a source backs up */
     --marker: #ffd34d;
     --marker-line: #e3a500;
-    --focus: #17603f;
+    --focus: #1f1f21;
     --problem: #b3261e;
-    --shadow: 0 1px 2px rgb(16 44 31 / 8%), 0 10px 28px rgb(16 44 31 / 9%);
+    --shadow: 0 1px 2px rgb(0 0 0 / 8%), 0 10px 28px rgb(0 0 0 / 9%);
 }
 
 @media (prefers-color-scheme: dark) {
     :root {
-        --page: #0c1512;
-        --band: #123527;
-        --surface: #15231d;
-        --tint: #1b2c25;
-        --ink: #e8f0eb;
-        --muted: #9fb3a8;
-        --line: #2b4036;
-        --field-line: #6a8577;
-        --action: #86d6a8;
-        --action-hover: #a3e4be;
-        --on-action: #0a2015;
+        --page: #242426;
+        --surface: #2c2c2f;
+        --tint: #353539;
+        --ink: #ececef;
+        --muted: #aeaeb6;
+        --line: #434348;
+        --field-line: #7d7d86;
+        --action: #fff;
+        --action-hover: #dcdce0;
+        --on-action: #1c1c1e;
         --marker: #866100;
         --marker-line: #f2b61f;
-        --focus: #86d6a8;
+        --focus: #f5f5f7;
         --problem: #f2a19b;
         --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 10px 28px rgb(0 0 0 / 28%);
     }
@@ -62,7 +62,7 @@ body {
 /* The band runs on behind the top of the panels below it */
 .band {
     padding-bottom: 7rem;
-    background: var(--band);
+    background: radial-gradient(ellipse 60rem 22rem at 50% 0, var(--band-glow), transparent) var(--band);
     color: var(--on-band);
     --focus: var(--on-band);
 }
