@@ -5,7 +5,7 @@ import type { JobView } from './load-view.ts';
 
 const TIMEOUT_MS = 30_000;
 
-export const SIGNED_OUT_MESSAGE = 'You are signed out. Sign in again with the link at the foot of the page.';
+export const SIGNED_OUT_MESSAGE = 'You are signed out.';
 export const FAILED_MESSAGE = 'That could not be done right now. Please try again.';
 export const UNREACHABLE_MESSAGE = 'No reply arrived. Check your connection and try again.';
 

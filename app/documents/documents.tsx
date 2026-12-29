@@ -2,7 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { dateLabel, irsUrl } from '../../lib/citations.ts';
-import { readJobs, readPublications, removeLoaded, startLoad, type LoadedView } from '../../lib/documents-client.ts';
+import {
+    readJobs,
+    readPublications,
+    removeLoaded,
+    SIGNED_OUT_MESSAGE,
+    startLoad,
+    type LoadedView
+} from '../../lib/documents-client.ts';
 import { createPoller, type Poller } from '../../lib/job-poller.ts';
 import {
     announcement,
@@ -104,6 +111,8 @@ export default function Documents({ catalog }: { catalog: Entry[] }) {
     const picked = chosen.filter((number) => addable.some((entry) => entry.number === number));
     const titleOf = (number: string) =>
         catalog.find((entry) => entry.number === number)?.title ?? `Publication ${number}`;
+    const signedOut = [problem, readProblem].includes(SIGNED_OUT_MESSAGE);
+    const shownProblem = signedOut ? SIGNED_OUT_MESSAGE : problem || readProblem;
 
     async function send(action: () => Promise<void>) {
         if (busy.current) return;
@@ -164,7 +173,14 @@ export default function Documents({ catalog }: { catalog: Entry[] }) {
                     {said}
                 </p>
                 <p role="alert" className="message problem">
-                    {problem || readProblem}
+                    {shownProblem}
+                    {/* Here, as the footer doesn't notice a session that ended while the page was open */}
+                    {signedOut && (
+                        <>
+                            {' '}
+                            <a href="/auth/github">Sign in again</a>
+                        </>
+                    )}
                 </p>
                 {readProblem && (
                     <button type="button" className="secondary" onClick={() => poller.current?.poke()}>
