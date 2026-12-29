@@ -104,12 +104,12 @@ footnotes.
 ## Loading from the app
 
 The signed-in owner (below) can also load and remove publications, on the **Documents** page
-(`/documents`, linked beside their name at the foot of the page). It lists what is loaded, adds
+(`/documents`, linked beside their name at the top of the page). It lists what is loaded, adds
 publications, and shows each load's stages and passages as it goes. Anyone else gets a 404.
 What can be loaded is the list in `catalog.json`, by number: no address is ever taken from a
 request. `publications.json` stays the starting set for the command above.
 
-![The Documents page during a load: Publication 17 at the Embed stage with 450 of 841 passages, Publication 503 waiting for its turn, three loaded publications, and the list of those that can be added.](docs/images/loading.webp)
+![The Documents page during a load: Publication 505 at the Embed stage with 0 of 244 passages, the loaded publications with their tax year and passage counts, and the list of those that can be added.](docs/images/loading.webp)
 
 The home page lists the publications that the database holds and counts their passages, reading it
 at most once a minute. When it can't be read, it lists those of `publications.json` instead. So does
