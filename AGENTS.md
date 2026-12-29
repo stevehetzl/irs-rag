@@ -46,10 +46,10 @@ Layout:
   engines.
 - `catalog.json`: the publications the owner can load from the app. `publications.json`: the set
   `npm run ingest` loads, listed by title on the home page.
-- The look: neutral greys (`app/globals.css`, light and dark), as on the owner's other sites, and one
-  colour, the logo's amber, which only marks what a source backs up. Icons are drawn in
-  `app/icons.tsx`; no icon package, web font or image from elsewhere, and nothing that looks like an
-  official IRS page.
+- The look: a dark theme for everyone (the owner's choice; no light mode) in near-black greys
+  (`app/globals.css`), like the owner's other sites, and one colour, the logo's amber, which only marks
+  what a source backs up. Icons are drawn in `app/icons.tsx`; no icon package, web font or image from
+  elsewhere, and nothing that looks like an official IRS page.
 - An answer is plain text that `lib/answer-blocks.ts` reads into headings, lists and paragraphs. The
   system prompt in `lib/answer.ts` asks for that shape: change them together.
 

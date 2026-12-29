@@ -150,7 +150,7 @@ function page(status: number, message: string, cookie: string): Response {
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
 <title>Sign-in</title>
 <body style="font-family: system-ui, sans-serif; margin: 4rem auto; max-width: 40rem; padding: 0 1.5rem">
 <p>${message}</p>
