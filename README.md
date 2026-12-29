@@ -149,7 +149,7 @@ needs none of them.
 
 ## Owner sign-in
 
-The site's owner can sign in with GitHub, from the link in the footer, and ask without the limits
+The site's owner can sign in with GitHub, from the link at the top right, and ask without the limits
 above. There are no accounts for visitors: every other GitHub account is refused. The Anthropic
 workspace's monthly cap still holds for everyone.
 
