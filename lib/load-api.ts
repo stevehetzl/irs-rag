@@ -1,13 +1,16 @@
 import type { AuthConfig } from './auth.ts';
 import type { Source } from './ingest.ts';
 import type { Jobs } from './job-store.ts';
+import type { LoadedPublication } from './library.ts';
 import { readSession } from './session.ts';
 
-// The owner's routes for loading and removing publications. Each function answers one route. The
+// The owner's routes for listing, loading and removing publications. Each function answers one route. The
 // session is checked on every request, and the origin on those that change something.
 
 export type LoadServices = {
     jobs: Jobs;
+    /** The publications the database holds. */
+    publications: () => Promise<LoadedPublication[]>;
     /** Runs the waiting jobs (lib/load-job.ts), or null when a key that it needs is not set. */
     work: (() => Promise<void>) | null;
 };
@@ -69,6 +72,15 @@ export async function listJobs(request: Request, api: LoadApi, defer: Defer): Pr
         if (work && waiting && !running) defer(work);
         return reply(200, { jobs: list });
     });
+}
+
+/** `GET /api/publications`: the loaded publications, in the order of their numbers. */
+export async function listPublications(request: Request, api: LoadApi): Promise<Response> {
+    const refused = refuse(request, api.config, false);
+    if (refused) return refused;
+    return answer('Listing the publications', api, async () =>
+        reply(200, { publications: await api.connect().publications() })
+    );
 }
 
 /** `DELETE /api/publications/<number>`: removes the publication's passages. */
