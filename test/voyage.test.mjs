@@ -139,14 +139,46 @@ test('other error statuses fail at once, without the key', async () => {
     }
 });
 
-test('a request with no response fails at once, without the key', async () => {
-    // As fetch does for a key that can't go in a header, the error here repeats the key
-    const { embedder, requests } = fake(() => {
-        throw new TypeError(`Invalid header value: Bearer ${KEY}`);
-    });
-    const error = await failure(embedder.embedQuery('1'));
-    assert.match(error.message, /without a response/);
-    assert.equal(requests.length, 1);
+// As fetch does for a key that can't go in a header, the error here repeats the key
+const noReply = () => {
+    throw new TypeError(`Invalid header value: Bearer ${KEY}`);
+};
+/** A reply that starts well and then breaks off, as one does that times out half way. */
+const brokenOff = () =>
+    new Response(
+        new ReadableStream({
+            start(controller) {
+                controller.enqueue(new TextEncoder().encode('{"data":['));
+                controller.error(new Error(`Timed out: ${KEY}`));
+            }
+        })
+    );
+
+test('a request with no reply, or one that breaks off, is retried', async () => {
+    const { embedder, requests, waits } = fake(noReply, brokenOff);
+    assert.deepEqual(await embedder.embedDocuments(['1']), [vectorFor('1')]);
+    assert.equal(requests.length, 3);
+    assert.deepEqual(waits, [1000, 2000]);
+});
+
+test('retries with no reply run out, without the key', async () => {
+    for (const answer of [noReply, brokenOff]) {
+        const { embedder, requests } = fake(...new Array(MAX_RETRIES + 1).fill(answer));
+        const error = await failure(embedder.embedQuery('1'));
+        assert.match(error.message, /without a response/);
+        assert.equal(requests.length, MAX_RETRIES + 1);
+    }
+});
+
+test('an embedder given no retries fails at once when no reply comes', async () => {
+    let requests = 0;
+    const fetch = async () => {
+        requests++;
+        return noReply();
+    };
+    const embedder = createVoyageEmbedder(KEY, fetch, async () => assert.fail('waited to retry'), 0);
+    assert.match((await failure(embedder.embedQuery('1'))).message, /without a response/);
+    assert.equal(requests, 1);
 });
 
 test('a reply that is not JSON fails without the key', async () => {
