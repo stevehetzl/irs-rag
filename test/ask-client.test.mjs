@@ -55,3 +55,22 @@ test('a request that gets no reply is an error', async () => {
     };
     assert.deepEqual(await sendQuestion('Must I file?', offline), { kind: 'error', message: UNREACHABLE_MESSAGE });
 });
+
+test('cancelling ends the request without rejecting', async () => {
+    const cancel = new AbortController();
+    let signal;
+    const pending = sendQuestion(
+        'Must I file?',
+        (url, init) => {
+            signal = init.signal;
+            return new Promise((resolve, reject) => {
+                signal.addEventListener('abort', () => reject(signal.reason));
+            });
+        },
+        cancel.signal
+    );
+    assert.equal(signal.aborted, false);
+    cancel.abort();
+    assert.equal((await pending).kind, 'error');
+    assert.equal(signal.aborted, true);
+});

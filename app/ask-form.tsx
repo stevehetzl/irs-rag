@@ -21,18 +21,38 @@ export default function AskForm({ maxLength, library }: { maxLength: number; lib
     const [question, setQuestion] = useState('');
     const [state, setState] = useState<State>({ kind: 'idle' });
     const box = useRef<HTMLTextAreaElement>(null);
-    // A ref, as a second submit can come before the waiting state is rendered
-    const busy = useRef(false);
+    // Cancels the question being answered; null when there is none. A ref, as a second submit can come
+    // before the waiting state is rendered
+    const pending = useRef<AbortController>(null);
     const waiting = state.kind === 'waiting';
     const answer = state.kind === 'answer' ? numberCitations(state.parts, state.sources) : null;
 
     async function submit(event: FormEvent) {
         event.preventDefault();
-        if (busy.current) return;
-        busy.current = true;
+        if (pending.current) return;
+        const controller = new AbortController();
+        pending.current = controller;
         setState({ kind: 'waiting' });
-        setState(await sendQuestion(question));
-        busy.current = false;
+        const outcome = await sendQuestion(question, fetch, controller.signal);
+        // Cancelled, and another question may be waiting by now
+        if (pending.current !== controller) return;
+        pending.current = null;
+        setState(outcome);
+    }
+
+    /** Stops waiting and keeps the question, to change it or ask it again. */
+    function cancel() {
+        pending.current?.abort();
+        pending.current = null;
+        setState({ kind: 'idle' });
+        // The button goes away, and the focus would go with it
+        box.current?.focus();
+    }
+
+    function clear() {
+        setQuestion('');
+        setState({ kind: 'idle' });
+        box.current?.focus();
     }
 
     function submitOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -42,7 +62,7 @@ export default function AskForm({ maxLength, library }: { maxLength: number; lib
     }
 
     function fill(example: string) {
-        if (busy.current) return;
+        if (pending.current) return;
         setQuestion(example);
         box.current?.focus();
     }
@@ -76,10 +96,17 @@ export default function AskForm({ maxLength, library }: { maxLength: number; lib
                         <p id="notice" className="notice">
                             Not tax advice. Leave out personal details, such as Social Security numbers.
                         </p>
-                        {/* Not `disabled`, which would take the keyboard focus away */}
-                        <button type="submit" className="ask" aria-disabled={waiting}>
-                            Ask
-                        </button>
+                        <div className="ask-buttons">
+                            {!waiting && (question || state.kind !== 'idle') && (
+                                <button type="button" className="quiet" onClick={clear}>
+                                    Clear
+                                </button>
+                            )}
+                            {/* Not `disabled`, which would take the keyboard focus away */}
+                            <button type="submit" className="ask" aria-disabled={waiting}>
+                                Ask
+                            </button>
+                        </div>
                     </div>
                 </form>
 
@@ -96,9 +123,17 @@ export default function AskForm({ maxLength, library }: { maxLength: number; lib
                 )}
 
                 {/* Always on the page: a screen reader may miss a region that arrives with its text */}
-                <p role="status" className={state.kind === 'answer' ? 'visually-hidden' : `message ${state.kind}`}>
-                    {statusText(state)}
-                </p>
+                <div className="status-row">
+                    <p role="status" className={state.kind === 'answer' ? 'visually-hidden' : `message ${state.kind}`}>
+                        {statusText(state)}
+                    </p>
+                    {/* Away from Clear, which a click could hit instead just as the answer arrives */}
+                    {waiting && (
+                        <button type="button" className="quiet" onClick={cancel}>
+                            Cancel
+                        </button>
+                    )}
+                </div>
                 <p role="alert" className="message problem">
                     {state.kind === 'limit' || state.kind === 'error' ? state.message : ''}
                 </p>
