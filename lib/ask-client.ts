@@ -10,15 +10,23 @@ export const UNREACHABLE_MESSAGE = 'No reply arrived. Check your connection and 
 /** What became of a question. */
 export type Outcome = Answer | { kind: 'limit' | 'error'; message: string };
 
-/** Sends a question to `POST /api/ask`. Every failure is an outcome, so this never rejects. */
-export async function sendQuestion(question: string, fetchFn: typeof fetch = fetch): Promise<Outcome> {
+/**
+ * Sends a question to `POST /api/ask`. Every failure is an outcome, so this never rejects. With
+ * `cancel` aborted it ends at once, and its outcome means nothing: whoever cancelled ignores it.
+ */
+export async function sendQuestion(
+    question: string,
+    fetchFn: typeof fetch = fetch,
+    cancel?: AbortSignal
+): Promise<Outcome> {
+    const timeout = AbortSignal.timeout(TIMEOUT_MS);
     let response: Response;
     try {
         response = await fetchFn('/api/ask', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ question }),
-            signal: AbortSignal.timeout(TIMEOUT_MS)
+            signal: cancel ? AbortSignal.any([cancel, timeout]) : timeout
         });
     } catch {
         return { kind: 'error', message: UNREACHABLE_MESSAGE };

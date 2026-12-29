@@ -280,6 +280,28 @@ button[aria-disabled='true'] {
     background: var(--action-hover);
 }
 
+.actions {
+    display: flex;
+    flex: none;
+    gap: 0.5rem;
+}
+
+/* Clear and Cancel */
+.quiet {
+    flex: none;
+    padding: 0.3125rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: none;
+    color: var(--ink);
+    font-size: 0.875rem;
+}
+
+.quiet:hover {
+    border-color: var(--field-line);
+    color: var(--strong);
+}
+
 .examples {
     display: flex;
     flex-wrap: wrap;
@@ -320,6 +342,27 @@ button[aria-disabled='true'] {
 /* Takes no room, not even the grid's gap, but stays in the accessibility tree, as a live region must */
 .message:empty {
     position: absolute;
+    padding: 0;
+    border: 0;
+}
+
+/* Only a box of its own with Cancel in it, or it would add a gap around an empty message */
+.status-row:not(:has(button)) {
+    display: contents;
+}
+
+.status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.625rem 0.625rem 0.625rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+}
+
+.status-row > .waiting {
     padding: 0;
     border: 0;
 }
