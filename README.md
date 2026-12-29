@@ -73,12 +73,24 @@ footnotes.
 
 ## Loading from the app
 
-The signed-in owner (below) can also load and remove publications through these routes. Visitors
-can't. What can be loaded is the list in `catalog.json`, by number: no address is ever taken from a
+The signed-in owner (below) can also load and remove publications, on the **Documents** page
+(`/documents`, linked beside their name at the foot of the page). It lists what is loaded, adds
+publications, and shows each load's stages and passages as it goes. Anyone else gets a 404.
+What can be loaded is the list in `catalog.json`, by number: no address is ever taken from a
 request. `publications.json` stays the starting set for the command above.
+
+The home page lists the publications that the database holds and counts their passages, reading it
+at most once a minute. When it can't be read, it lists those of `publications.json` instead. So does
+the page that the build makes, as the build calls no database, until it is first made again.
+
+When a publication was loaded is in the column `loaded_at`. On a database set up before it, run
+`npm run db:setup` again: until then, and for what was loaded before, the time isn't shown.
+
+The page uses these routes:
 
 | Route | What it does |
 | --- | --- |
+| `GET /api/publications` | The loaded publications, as `{"publications": [...]}` |
 | `POST /api/jobs` with `{"publication": "501"}` | Makes a job to load it and answers at once, with `{"job": {...}}` |
 | `GET /api/jobs` | The latest 100 jobs, newest first, as `{"jobs": [...]}` |
 | `DELETE /api/publications/501` | Removes its passages, unless a job of it is unfinished (409) |

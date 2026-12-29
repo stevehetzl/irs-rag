@@ -45,7 +45,8 @@ Layout:
 - `site.json`: the site's name, on the home page and in its title, and the description for search
   engines.
 - `catalog.json`: the publications the owner can load from the app. `publications.json`: the set
-  `npm run ingest` loads, listed by title on the home page.
+  `npm run ingest` loads. The home page lists what the database holds, and this set when the database
+  can't be read, as in the page the build makes.
 - The look: a dark theme for everyone (the owner's choice; no light mode) in near-black greys
   (`app/globals.css`), like the owner's other sites, and one colour, the logo's amber, which only marks
   what a source backs up. Icons are drawn in `app/icons.tsx`; no icon package, web font or image from
