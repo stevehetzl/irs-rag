@@ -11,7 +11,7 @@ export const MAX_BATCH_TEXTS = 1000;
  * fewer of those than characters, so this stays well inside that limit without a tokenizer.
  */
 export const MAX_BATCH_CHARACTERS = 120_000;
-/** How many times a request that got a 429 or 5xx is sent again, unless another number is given. */
+/** How many times a request that got a 429, a 5xx or no whole reply is sent again, unless another number is given. */
 export const MAX_RETRIES = 3;
 const FIRST_RETRY_DELAY_MS = 1000;
 
@@ -29,7 +29,8 @@ export function createVoyageEmbedder(
     wait: (ms: number) => Promise<unknown> = sleep,
     maxRetries: number = MAX_RETRIES
 ): Embedder {
-    async function send(texts: string[], inputType: InputType): Promise<Response> {
+    /** The text of the reply. */
+    async function send(texts: string[], inputType: InputType): Promise<string> {
         const init = {
             method: 'POST',
             headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
@@ -43,16 +44,18 @@ export function createVoyageEmbedder(
             })
         };
         for (let retry = 0; ; retry++) {
-            let response: Response;
+            let status: number | null = null;
             try {
-                response = await fetch(ENDPOINT, init);
+                const response = await fetch(ENDPOINT, init);
+                // Read here, as a reply can also break off or time out half way
+                if (response.ok) return await response.text();
+                status = response.status;
             } catch {
-                throw new Error('Voyage request failed without a response');
+                // No whole reply came: the connection failed or timed out
             }
-            if (response.ok) return response;
-            const retryable = response.status === 429 || response.status >= 500;
+            const retryable = status === null || status === 429 || status >= 500;
             if (!retryable || retry === maxRetries) {
-                const { status } = response;
+                if (status === null) throw new Error('Voyage request failed without a response');
                 throw Object.assign(new Error(`Voyage request failed with status ${status}`), { status });
             }
             await wait(FIRST_RETRY_DELAY_MS * 2 ** retry);
@@ -60,10 +63,10 @@ export function createVoyageEmbedder(
     }
 
     async function embed(texts: string[], inputType: InputType): Promise<number[][]> {
-        const response = await send(texts, inputType);
+        const reply = await send(texts, inputType);
         let body: unknown;
         try {
-            body = await response.json();
+            body = JSON.parse(reply);
         } catch {
             throw new Error('Voyage response was not readable JSON');
         }
