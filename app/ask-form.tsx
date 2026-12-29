@@ -50,42 +50,50 @@ export default function AskForm({ maxLength, library }: { maxLength: number; lib
     return (
         <div className="ask-layout">
             <div className="ask-column">
-                <div className="panel">
-                    <form onSubmit={submit}>
-                        <label htmlFor="question">Your question</label>
-                        <textarea
-                            id="question"
-                            ref={box}
-                            rows={3}
-                            maxLength={maxLength}
-                            value={question}
-                            readOnly={waiting}
-                            aria-describedby="notice"
-                            onChange={(event) => setQuestion(event.target.value)}
-                            onKeyDown={submitOnEnter}
-                        />
-                        <div className="submit-row">
-                            {/* Not `disabled`, which would take the keyboard focus away */}
-                            <button type="submit" className="ask" aria-disabled={waiting}>
-                                Ask
-                            </button>
-                            <p id="notice" className="notice">
-                                This is a demo, not tax advice. Don’t enter personal details, such as Social Security
-                                numbers.
-                            </p>
-                        </div>
-                    </form>
+                <form className="composer" onSubmit={submit}>
+                    <label htmlFor="question" className="visually-hidden">
+                        Your question
+                    </label>
+                    <textarea
+                        id="question"
+                        ref={box}
+                        rows={3}
+                        maxLength={maxLength}
+                        value={question}
+                        readOnly={waiting}
+                        placeholder="Ask about dependents, deductions, credits…"
+                        aria-describedby="notice"
+                        onChange={(event) => setQuestion(event.target.value)}
+                        onKeyDown={submitOnEnter}
+                    />
+                    {/* The box looks like one field, so a click beside the button goes to the question too */}
+                    <div
+                        className="submit-row"
+                        onClick={(event) => {
+                            if (!(event.target as Element).closest('button')) box.current?.focus();
+                        }}
+                    >
+                        <p id="notice" className="notice">
+                            Not tax advice. Leave out personal details, such as Social Security numbers.
+                        </p>
+                        {/* Not `disabled`, which would take the keyboard focus away */}
+                        <button type="submit" className="ask" aria-disabled={waiting}>
+                            Ask
+                        </button>
+                    </div>
+                </form>
 
+                {!waiting && !answer && (
                     <ul className="examples" aria-label="Example questions">
                         {EXAMPLES.map((example) => (
                             <li key={example}>
-                                <button type="button" aria-disabled={waiting} onClick={() => fill(example)}>
+                                <button type="button" onClick={() => fill(example)}>
                                     {example}
                                 </button>
                             </li>
                         ))}
                     </ul>
-                </div>
+                )}
 
                 {/* Always on the page: a screen reader may miss a region that arrives with its text */}
                 <p role="status" className={state.kind === 'answer' ? 'visually-hidden' : `message ${state.kind}`}>
@@ -97,7 +105,7 @@ export default function AskForm({ maxLength, library }: { maxLength: number; lib
 
                 {answer && <AnswerText blocks={answerBlocks(answer.parts)} />}
             </div>
-            <aside className="panel">{answer ? <Sources sources={answer.sources} /> : library}</aside>
+            <aside className="side">{answer ? <Sources sources={answer.sources} /> : library}</aside>
         </div>
     );
 }
@@ -118,7 +126,7 @@ function statusText(state: State): string {
 /** The answer, with the words that cite a source marked. Its text is rendered as text, never as HTML. */
 function AnswerText({ blocks }: { blocks: AnswerBlock[] }) {
     return (
-        <section className="panel answer" aria-labelledby="answer-heading">
+        <section className="answer" aria-labelledby="answer-heading">
             <h2 id="answer-heading">Answer</h2>
             {blocks.map((block, index) => {
                 if (block.kind === 'heading') return <h3 key={index}>{block.text}</h3>;

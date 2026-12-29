@@ -1,26 +1,22 @@
 /* A dark theme for everyone, in near-black greys, with the highlighted line of the logo as the one colour */
 :root {
     color-scheme: dark;
-    --page: #0e0e10;
-    --band: #09090b;
-    --band-glow: #26262d;
-    --on-band: #f5f5f7;
-    --on-band-muted: #b9b9c0;
-    --surface: #161619;
-    --tint: #1e1e22;
-    --ink: #e8e8ec;
-    --muted: #a2a2ab;
-    --line: #2b2b31;
-    --field-line: #70707a;
-    --action: #fff;
-    --action-hover: #dcdce0;
-    --on-action: #0e0e10;
+    --page: #0c0c0e;
+    --surface: #131316;
+    --tint: #1a1a1e;
+    --ink: #d4d4da;
+    --strong: #ececf0;
+    --muted: #92929c;
+    --line: #232328;
+    --field-line: #6c6c76;
+    --action: #e4e4e8;
+    --action-hover: #fff;
+    --on-action: #0c0c0e;
     /* Marks what a source backs up */
-    --marker: #866100;
+    --marker: #8f6a10;
     --marker-line: #f2b61f;
-    --focus: #f5f5f7;
+    --focus: #ececf0;
     --problem: #f2a19b;
-    --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 10px 28px rgb(0 0 0 / 40%);
 }
 
 body {
@@ -28,32 +24,30 @@ body {
     background: var(--page);
     color: var(--ink);
     font-family: system-ui, sans-serif;
+    font-size: 0.9375rem;
     line-height: 1.55;
     overflow-wrap: anywhere;
 }
 
 .wrap {
     box-sizing: border-box;
-    max-width: 72rem;
+    max-width: 66rem;
     margin: 0 auto;
     padding: 0 clamp(1rem, 3vw, 2rem);
 }
 
-/* The band runs on behind the top of the panels below it */
-.band {
-    padding-bottom: 7rem;
-    background: radial-gradient(ellipse 60rem 22rem at 50% 0, var(--band-glow), transparent) var(--band);
-    color: var(--on-band);
-    --focus: var(--on-band);
+.masthead {
+    border-bottom: 1px solid var(--line);
 }
 
-.masthead {
+.masthead .wrap {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem 1rem;
-    padding-block: 1.25rem;
+    gap: 0.25rem 1rem;
+    min-height: 3.25rem;
+    padding-block: 0.375rem;
 }
 
 .brand a,
@@ -67,6 +61,7 @@ body {
 
 .brand {
     margin: 0;
+    color: var(--strong);
     font-weight: 600;
 }
 
@@ -76,25 +71,23 @@ body {
 
 .menu {
     flex-wrap: wrap;
-    gap: 0.5rem 1.25rem;
-    font-size: 0.9375rem;
+    gap: 0.25rem 1.25rem;
+    color: var(--muted);
+    font-size: 0.875rem;
 }
 
-.menu > a:not(.code) {
+.menu > a {
     padding-block: 0.375rem;
     text-decoration: none;
 }
 
-.menu > a:not(.code):hover,
+.menu > a:hover,
 .menu > a[aria-current] {
-    text-decoration: underline;
-    text-decoration-color: currentColor;
-    text-decoration-thickness: 2px;
+    color: var(--strong);
 }
 
 .menu form {
     margin: 0;
-    color: var(--on-band-muted);
 }
 
 /* On a phone only the icon shows, and the words are kept for a screen reader */
@@ -110,59 +103,52 @@ body {
 }
 
 .code {
-    padding: 0.375rem 0.75rem;
-    border: 1px solid rgb(255 255 255 / 28%);
-    border-radius: 6px;
-    text-decoration: none;
+    gap: 0.4375rem;
 }
 
 .menu button {
-    padding: 0.375rem 0.75rem;
-    border: 1px solid rgb(255 255 255 / 28%);
+    padding: 0.25rem 0.625rem;
+    border: 1px solid var(--line);
     border-radius: 6px;
     background: none;
-    color: var(--on-band);
+    color: var(--ink);
 }
 
-.code:hover,
 .menu button:hover {
-    border-color: currentColor;
+    border-color: var(--field-line);
 }
 
 h1,
 h2,
 h3 {
     margin: 0;
-    line-height: 1.2;
+    color: var(--strong);
+    font-weight: 600;
+    line-height: 1.3;
     text-wrap: balance;
 }
 
 h1 {
-    max-width: 20ch;
-    margin-top: clamp(1.25rem, 5vw, 3rem);
-    font-size: clamp(2rem, 1.4rem + 2.6vw, 3.25rem);
-    font-weight: 700;
-    letter-spacing: -0.025em;
-    line-height: 1.08;
+    font-size: 1.375rem;
+    letter-spacing: -0.015em;
 }
 
 h2 {
-    font-size: 1.25rem;
-    letter-spacing: -0.01em;
+    font-size: 0.9375rem;
 }
 
 h3 {
-    font-size: 1rem;
+    font-size: 0.9375rem;
 }
 
-.lede {
-    max-width: 38rem;
-    margin: 1.25rem 0 2.25rem;
-    font-size: 1.125rem;
+.intro {
+    margin-block: clamp(1.75rem, 5vw, 3rem) 1.25rem;
 }
 
-.band mark {
-    --marker: #926a00;
+.intro p {
+    max-width: 40rem;
+    margin: 0.375rem 0 0;
+    color: var(--muted);
 }
 
 a {
@@ -181,18 +167,19 @@ a:hover {
     outline-offset: 2px;
 }
 
-/* A stroke along the bottom, not a block: most of an answer can be marked */
+/* A fine line, not a block: most of an answer can be marked */
 mark {
-    background: linear-gradient(transparent 66%, var(--marker) 66%, var(--marker) 94%, transparent 94%);
+    background: none;
     color: inherit;
+    text-decoration: underline 1px var(--marker);
+    text-underline-offset: 0.25em;
 }
 
 .panel {
-    padding: clamp(1.125rem, 2.5vw, 1.75rem);
+    padding: 1.125rem 1.25rem;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: 8px;
     background: var(--surface);
-    box-shadow: var(--shadow);
 }
 
 /* The question and its answer, with what they come from beside them. The documents use it too */
@@ -200,46 +187,57 @@ mark {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
-    gap: 1.25rem;
-    margin-top: -7rem;
+    gap: 2rem;
 }
 
 .ask-column {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 1.25rem;
+    gap: 1rem;
 }
 
 @media (min-width: 56rem) {
     .ask-layout {
-        grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) 19rem;
     }
 }
 
-label {
-    display: block;
-    margin-bottom: 0.5rem;
-    font-size: 1.25rem;
-    font-weight: 700;
-    letter-spacing: -0.01em;
+/* One box, with the button inside. The box shows the focus, as the text area fills it */
+.composer {
+    border: 1px solid var(--field-line);
+    border-radius: 10px;
+    background: var(--surface);
+}
+
+.composer:has(textarea:focus-visible) {
+    border-color: var(--focus);
+    outline: 1px solid var(--focus);
 }
 
 textarea {
     box-sizing: border-box;
     display: block;
     width: 100%;
-    padding: 0.75rem 0.875rem;
-    border: 1px solid var(--field-line);
-    border-radius: 6px;
-    background: var(--tint);
-    color: inherit;
-    /* At 1rem or more, a phone does not zoom in on the box */
+    padding: 0.875rem 1rem 0.25rem;
+    border: 0;
+    background: none;
+    color: var(--strong);
     font: inherit;
-    resize: vertical;
+    /* Any smaller, and a phone zooms in on the box */
+    font-size: 1rem;
+    resize: none;
+    field-sizing: content;
+    min-height: 5rem;
+    max-height: 16rem;
 }
 
 textarea:focus-visible {
-    outline-offset: 0;
+    outline: 0;
+}
+
+::placeholder {
+    color: var(--muted);
+    opacity: 1;
 }
 
 button {
@@ -254,28 +252,27 @@ button[aria-disabled='true'] {
 
 .submit-row {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 0.75rem 1.25rem;
-    margin-top: 0.875rem;
-}
-
-.submit-row .notice {
-    flex: 1 1 16rem;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.5rem 0.625rem 0.625rem 1rem;
+    cursor: text;
 }
 
 .notice {
     margin: 0;
     color: var(--muted);
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
 }
 
 .ask {
-    padding: 0.625rem 2rem;
+    flex: none;
+    padding: 0.375rem 1rem;
     border: 0;
     border-radius: 6px;
     background: var(--action);
     color: var(--on-action);
+    font-size: 0.875rem;
     font-weight: 600;
 }
 
@@ -287,31 +284,31 @@ button[aria-disabled='true'] {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
-    margin: 1.25rem 0 0;
-    padding: 1.25rem 0 0;
-    border-top: 1px solid var(--line);
+    margin: 0;
+    padding: 0;
     list-style: none;
 }
 
 .examples button {
-    padding: 0.4375rem 0.75rem;
+    padding: 0.3125rem 0.75rem;
     border: 1px solid var(--line);
     border-radius: 6px;
-    background: var(--tint);
-    color: inherit;
-    font-size: 0.9375rem;
+    background: none;
+    color: var(--muted);
+    font-size: 0.8125rem;
     text-align: left;
 }
 
-.examples button:not([aria-disabled='true']):hover {
+.examples button:hover {
     border-color: var(--field-line);
+    color: var(--strong);
 }
 
 .message {
     margin: 0;
-    padding: 0.875rem 1.125rem;
+    padding: 0.75rem 1rem;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: 8px;
     background: var(--surface);
 }
 
@@ -360,6 +357,11 @@ button[aria-disabled='true'] {
     white-space: nowrap;
 }
 
+.answer {
+    margin-top: 0.5rem;
+    line-height: 1.65;
+}
+
 .answer p,
 .answer ul,
 .answer ol {
@@ -368,14 +370,12 @@ button[aria-disabled='true'] {
 
 /* The direct answer, before the details */
 .answer h2 + p {
-    font-size: 1.125rem;
+    color: var(--strong);
+    font-size: 1.0625rem;
 }
 
 .answer h3 {
     margin-top: 1.5rem;
-    padding-top: 1.25rem;
-    border-top: 1px solid var(--line);
-    font-size: 1.0625rem;
 }
 
 .answer ul,
@@ -399,20 +399,22 @@ sup {
 
 sup a {
     margin-left: 0.2em;
-    padding: 0.05em 0.35em;
-    border: 1px solid var(--marker-line);
+    padding: 0.1em 0.4em;
     border-radius: 4px;
+    background: var(--tint);
+    color: var(--marker-line);
     font-weight: 600;
     text-decoration: none;
 }
 
 sup a:hover {
     background: var(--marker);
+    color: var(--strong);
 }
 
 .library,
 .sources {
-    margin: 0.875rem 0 0;
+    margin: 0.625rem 0 0;
     padding: 0;
     list-style: none;
 }
@@ -428,7 +430,19 @@ sup a:hover {
 
 .library li {
     grid-template-columns: 2.5rem minmax(0, 1fr);
-    line-height: 1.35;
+    align-items: baseline;
+    padding: 0.5rem 0;
+    font-size: 0.875rem;
+    line-height: 1.4;
+}
+
+.library a {
+    text-decoration: none;
+}
+
+.library a:hover {
+    color: var(--strong);
+    text-decoration: underline;
 }
 
 .library li:last-child,
@@ -436,49 +450,35 @@ sup a:hover {
     padding-bottom: 0;
 }
 
-/* A small cover with the publication's number on it */
+/* A publication's number, in a column of its own */
 .cover {
-    display: grid;
-    align-items: end;
-    justify-items: center;
-    box-sizing: border-box;
-    width: 2.5rem;
-    height: 3rem;
-    padding-bottom: 0.375rem;
-    border: 1px solid var(--field-line);
-    border-top: 0.625rem solid var(--action);
-    border-radius: 3px;
-    background: var(--tint);
+    color: var(--muted);
     font-size: 0.875rem;
-    font-weight: 700;
     font-variant-numeric: tabular-nums;
-    line-height: 1;
     white-space: nowrap;
-}
-
-.cover.long {
-    font-size: 0.6875rem;
 }
 
 .sources li {
     grid-template-columns: 1.625rem minmax(0, 1fr);
     align-items: start;
-    padding: 1rem 0;
+    padding: 0.875rem 0;
     scroll-margin-top: 1rem;
 }
 
 .sources .number {
-    border: 1px solid var(--marker-line);
     border-radius: 4px;
-    font-size: 0.8125rem;
+    background: var(--tint);
+    color: var(--marker-line);
+    font-size: 0.75rem;
     font-weight: 600;
-    line-height: 1.5rem;
+    line-height: 1.375rem;
     text-align: center;
 }
 
 /* The source whose citation was followed */
 .sources li:target .number {
     background: var(--marker);
+    color: var(--strong);
 }
 
 .sources li:focus {
@@ -491,7 +491,7 @@ sup a:hover {
 
 .sources a,
 summary {
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
 }
 
 summary {
@@ -520,9 +520,9 @@ summary {
 .publications > li {
     display: grid;
     grid-template-columns: 2.5rem minmax(0, 1fr);
-    align-items: start;
+    align-items: baseline;
     gap: 0.875rem;
-    padding: 1rem 0;
+    padding: 0.875rem 0;
     border-top: 1px solid var(--line);
 }
 
@@ -549,16 +549,16 @@ summary {
 
 .secondary {
     justify-self: start;
-    padding: 0.3125rem 0.75rem;
-    border: 1px solid var(--field-line);
+    padding: 0.25rem 0.625rem;
+    border: 1px solid var(--line);
     border-radius: 6px;
     background: var(--tint);
     color: inherit;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
 }
 
 .secondary:not([aria-disabled='true']):hover {
-    border-color: var(--ink);
+    border-color: var(--field-line);
 }
 
 .danger {
@@ -616,7 +616,7 @@ summary {
 progress {
     display: block;
     width: 100%;
-    height: 0.625rem;
+    height: 0.5rem;
     margin-top: 0.625rem;
     accent-color: var(--action);
 }
@@ -627,10 +627,10 @@ progress {
 }
 
 .filter-label {
-    margin: 0.875rem 0 0.25rem;
-    font-size: 0.875rem;
-    font-weight: 600;
-    letter-spacing: normal;
+    display: block;
+    margin: 0.75rem 0 0.375rem;
+    color: var(--muted);
+    font-size: 0.8125rem;
 }
 
 input[type='search'] {
@@ -659,9 +659,7 @@ input[type='search'] {
     margin: 0;
     padding: 0.4375rem 0.25rem;
     border-top: 1px solid var(--line);
-    font-size: 0.9375rem;
-    font-weight: 400;
-    letter-spacing: normal;
+    font-size: 0.875rem;
     cursor: pointer;
 }
 
@@ -678,74 +676,47 @@ input[type='search'] {
 
 .about {
     margin-top: clamp(2.5rem, 6vw, 4rem);
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--line);
 }
 
-/* One panel in four parts. The lines between them are its background, showing through the gaps */
 .steps {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-    gap: 1px;
-    margin: 1rem 0 0;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: 1.25rem 2rem;
+    margin: 0.875rem 0 0;
     padding: 0;
-    overflow: hidden;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--line);
     list-style: none;
     counter-reset: step;
 }
 
 .steps li {
-    padding: 1.375rem;
-    background: var(--surface);
     counter-increment: step;
 }
 
 .steps h3 {
-    margin-top: 0.875rem;
+    font-size: 0.875rem;
 }
 
 .steps h3::before {
-    content: counter(step) '. ';
+    content: counter(step) ' ';
+    margin-right: 0.25rem;
+    color: var(--muted);
+    font-weight: 400;
 }
 
 .steps p {
-    margin: 0.375rem 0 0;
-    font-size: 0.9375rem;
-}
-
-.icon {
-    display: block;
-    fill: none;
-    stroke: var(--action);
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
-.icon .lit {
-    fill: var(--marker-line);
-    stroke: var(--marker-line);
-}
-
-.shortfalls {
-    max-width: 44rem;
-    margin: 1rem 0 0;
-    padding: 0;
-    list-style: none;
-}
-
-.shortfalls li {
-    padding: 0.75rem 0;
-    border-top: 1px solid var(--line);
+    margin: 0.25rem 0 0;
+    color: var(--muted);
+    font-size: 0.8125rem;
 }
 
 footer {
-    margin-top: 3.5rem;
-    padding-block: 1.5rem;
+    margin-top: 3rem;
+    padding-block: 1.125rem;
     border-top: 1px solid var(--line);
     color: var(--muted);
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
 }
 
 footer p {
