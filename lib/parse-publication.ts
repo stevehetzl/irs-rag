@@ -32,6 +32,9 @@ const DROPPED = [
 /** The text of a superscript that marks a footnote, unlike an ordinal's "st". */
 const FOOTNOTE_MARKER = /^\[?\s*([\d*†‡]+(?:\s*,\s*[\d*†‡]+)*)\s*\]?$/;
 
+/** A table's number, such as "Table 10-3.", that starts a text and has its title right against it. */
+const UNSPACED_TABLE_NUMBER = /^Table \d+(?:[-–]\d+)*\.(?=\p{Lu})/u;
+
 /** Elements that end the paragraph before them and their own. Lists and tables are read separately. */
 const BLOCKS = new Set(
     'address article aside blockquote body caption dd details dialog div dl dt fieldset figcaption figure hr li main p pre section summary'.split(' ')
@@ -331,8 +334,12 @@ function cellSpan({ attribs }: Element): { rowspan: number; colspan: number } {
     };
 }
 
+/**
+ * The text on one line. A table's title can follow its number with no space in the markup, so one is
+ * added there, and only at the start of the text.
+ */
 function collapse(text: string): string {
-    return text.replace(/\s+/g, ' ').trim();
+    return text.replace(/\s+/g, ' ').trim().replace(UNSPACED_TABLE_NUMBER, '$& ');
 }
 
 function withAnchor(url: string, anchor: string): string {
