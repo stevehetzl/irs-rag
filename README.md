@@ -64,8 +64,8 @@ pick the right ones reliably, and no row says what the largest amount is. So loa
 each passage of such a table (`lib/lookup-table.ts`): the range its rows cover, its columns and the
 largest amount in each. The command prints these notes, to be checked against irs.gov.
 
-A table split over passages repeats its header rows in each, as long as they leave room for the
-rows. So that they do, a header cell that spans columns is written once, with the columns it covers,
+A table split over passages repeats its title and header rows in each, as long as they leave room for
+the rows. So that they do, a header cell that spans columns is written once, with the columns it covers,
 as in "Married filing jointly and you have– (columns 7–10)". A split table also keeps its footnotes
 with the rows that refer to them: a passage whose
 rows are marked `[2]` also ends with footnote 2 (`lib/footnotes.ts`), up to 1,000 characters of

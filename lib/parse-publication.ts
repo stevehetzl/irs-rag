@@ -61,6 +61,7 @@ export function parsePublication(html: string, number: string, url: string): Pub
     if (!dating) throw new Error(`No tax year or revision date found for Publication ${number} at ${url}`);
 
     $(DROPPED).remove();
+    captionTitles($);
     const main = $('main, [role="main"]').first();
 
     const sections: ParsedSection[] = [];
@@ -102,6 +103,17 @@ export function parsePublication(html: string, number: string, url: string): Pub
         sections: noted.sections,
         ...(noted.notes.length > 0 && { lookupNotes: noted.notes })
     };
+}
+
+/**
+ * Makes a table's title that is outside it, as in <div class="table"><p class="title">, a caption of
+ * the table, so that it is repeated with the header rows when the table is split over passages.
+ */
+function captionTitles($: CheerioAPI): void {
+    for (const title of $('div.table > p.title').toArray()) {
+        const table = $(title).parent().find('table').first();
+        if (table.length) table.prepend($('<caption></caption>').append(title));
+    }
 }
 
 /** The nodes' paragraphs, lists, tables and headings, in document order. */
