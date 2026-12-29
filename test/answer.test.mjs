@@ -102,6 +102,15 @@ test('the system prompt asks for plain text, without Markdown', async () => {
     assert.match(system, /lines that each start with a hyphen and a space/);
 });
 
+test('the system prompt asks for the whole question again when a fact is missing', async () => {
+    const client = fakeClient();
+    await writeAnswer(client, 'What is my standard deduction?', passages);
+
+    const [{ system }] = client.requests;
+    assert.match(system, /send the whole question again with that fact in it/);
+    assert.match(system, /Each question is answered on its own/);
+});
+
 test('a passage with a revision date is never given a tax year', async () => {
     const revised = { ...passage(0), revision: '12/2025' };
     delete revised.taxYear;
