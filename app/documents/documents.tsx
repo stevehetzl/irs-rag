@@ -176,10 +176,11 @@ export default function Documents({ catalog, originals }: { catalog: Entry[]; or
         // A load can have started since the question was asked, on another device too
         if (loading.size) return;
         return send(async () => {
-            // Also after a failure, as some may be removed by then
-            stale.current = true;
             for (const number of plan.remove) {
                 const reply = await removeLoaded(number);
+                // After each one, as the list can be read in between, and after a failure too, as one
+                // with no reply may still have been removed
+                stale.current = true;
                 if (!reply.ok) {
                     setProblem(reply.message);
                     keep(RESET);
