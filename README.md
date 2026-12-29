@@ -148,6 +148,6 @@ With any of them missing, or a shorter `SESSION_SECRET`, there is no sign-in: th
 `/auth/github`, `/auth/callback`, `/auth/signout` and `/api/me` answer 404, and the rest of the site
 works the same. Changing `SESSION_SECRET` signs the owner out everywhere.
 
-The name and description on the home page are in `site.json`. CI (`.github/workflows/ci.yml`)
+The site's name and the description that search engines show are in `site.json`. CI (`.github/workflows/ci.yml`)
 runs lint, the tests and the build on every pull request, with the Node version in `.nvmrc`.
 How changes are made here: `AGENTS.md`.

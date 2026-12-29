@@ -51,7 +51,12 @@ function fakeLoad({ old = [], embedError, storeError } = {}) {
 }
 
 test('publications.json has the starting set, each at its address', () => {
-    assert.deepEqual(publications, ['17', '501', '502', '503', '596'].map(source));
+    assert.deepEqual(
+        publications.map(({ number, url }) => ({ number, url })),
+        ['17', '501', '502', '503', '596'].map(source)
+    );
+    // The home page lists them by title
+    assert.ok(publications.every(({ title }) => title.trim()));
 });
 
 test('a full load downloads, embeds and stores every publication, one at a time', async () => {

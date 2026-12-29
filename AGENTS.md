@@ -42,9 +42,15 @@ Layout:
 - `db/schema.sql`: the database's schema, safe to run more than once.
 - `scripts/`: commands run by hand, such as `db-setup.mjs`.
 - `test/`: `node --test` tests, `*.test.mjs`.
-- `site.json`: the name and description the home page shows.
+- `site.json`: the site's name, on the home page and in its title, and the description for search
+  engines.
 - `catalog.json`: the publications the owner can load from the app. `publications.json`: the set
-  `npm run ingest` loads.
+  `npm run ingest` loads, listed by title on the home page.
+- The look: ledger-paper greens (`app/globals.css`, light and dark), and one other colour, the logo's
+  amber, which only marks what a source backs up. Icons are drawn in `app/icons.tsx`; no icon package,
+  web font or image from elsewhere, and nothing that looks like an official IRS page.
+- An answer is plain text that `lib/answer-blocks.ts` reads into headings, lists and paragraphs. The
+  system prompt in `lib/answer.ts` asks for that shape: change them together.
 
 ## Commands
 

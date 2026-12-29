@@ -97,7 +97,9 @@ test('the system prompt asks for plain text, without Markdown', async () => {
     const [{ system }] = client.requests;
     assert.match(system, /Write plain text/);
     assert.match(system, /no Markdown headings, emphasis, tables or links/);
-    assert.match(system, /lines starting with a hyphen are fine/);
+    // What lib/answer-blocks.ts reads as headings and lists
+    assert.match(system, /title on its own line, ending with a colon/);
+    assert.match(system, /lines that each start with a hyphen and a space/);
 });
 
 test('an answer citing two passages lists both as sources',async () => {
